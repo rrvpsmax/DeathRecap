@@ -250,14 +250,16 @@ public class XpTracker
 
     public string GetEtaToNextLevel()
     {
-        if (CurrentLevel >= 100) return "MAX";
+        if (CurrentLevel >= 100) return Loc.T("MAX", "МАКС");
         double pctPerHour = GetSessionNetPctPerHour();
         if (pctPerHour <= 0.05) return "--";
         double remPct = Math.Max(0, 100.0 - CurrentLevelPct);
         double hours = remPct / pctPerHour;
-        if (hours > 99) return ">99h";
+        if (hours > 99) return Loc.T(">99h", ">99ч");
         var ts = TimeSpan.FromHours(hours);
-        return ts.TotalHours >= 1 ? $"{(int)ts.TotalHours}h {ts.Minutes:D2}m" : $"{ts.Minutes}m {ts.Seconds:D2}s";
+        return ts.TotalHours >= 1
+            ? Loc.T($"{(int)ts.TotalHours}h {ts.Minutes:D2}m", $"{(int)ts.TotalHours}ч {ts.Minutes:D2}м")
+            : Loc.T($"{ts.Minutes}m {ts.Seconds:D2}s", $"{ts.Minutes}м {ts.Seconds:D2}с");
     }
 
     public double XpToLevelPct(long xpAmount)

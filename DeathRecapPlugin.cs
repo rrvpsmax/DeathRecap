@@ -118,6 +118,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
     public override bool Initialise()
     {
         Name = "DeathRecap";
+        Loc.Refresh(Settings.Language.Value);
         _historyPath = Path.Combine(ConfigDirectory, "death_history.json");
         _screenshotsDir = Path.Combine(ConfigDirectory, "screenshots");
         LoadHistory();
@@ -127,13 +128,15 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         Settings.ResetToDefaults.OnPressed += () =>
         {
             Settings.ApplyDefaults();
-            ShowToast("All settings reset to defaults!");
+            Loc.Refresh(Settings.Language.Value, GameController?.Area?.CurrentArea?.DisplayName);
+            ShowToast(Loc.T("All settings reset to defaults!", "Все настройки сброшены по умолчанию!"));
         };
         return true;
     }
 
     public override void AreaChange(AreaInstance area)
     {
+        Loc.Refresh(Settings.Language.Value, area?.DisplayName ?? area?.Name);
         _ringBuffer.Clear();
         _hitAttackerBuffer.Clear();
         _liveSafetyWarnings.Clear();
@@ -174,6 +177,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
         if (!GameController.InGame || GameController.IsLoading) return null;
 
+        Loc.Refresh(Settings.Language.Value, GameController.Area?.CurrentArea?.DisplayName);
         EnsureCharacterProfileLoaded();
 
         var area = GameController.Area?.CurrentArea;
@@ -760,38 +764,38 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         ImGui.SetNextWindowBgAlpha(0.84f);
         if (ImGui.Begin("##DeathRecapCraftBatchBar", flags))
         {
-            ImGui.TextColored(ColGray, $"MAPS ({total}):");
+            ImGui.TextColored(ColGray, Loc.T($"MAPS ({total}):", $"КАРТЫ ({total}):"));
             ImGui.SameLine();
-            ImGui.TextColored(ColGreen, $"READY: {_visibleSafeMaps}");
+            ImGui.TextColored(ColGreen, Loc.T($"READY: {_visibleSafeMaps}", $"ГОТОВО: {_visibleSafeMaps}"));
             if (_visibleJuicyMaps > 0)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(ColGold, $"(JUICY: {_visibleJuicyMaps})");
+                ImGui.TextColored(ColGold, Loc.T($"(JUICY: {_visibleJuicyMaps})", $"(ЖИРНЫХ: {_visibleJuicyMaps})"));
             }
             if (_visiblePrepMaps > 0)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(ColWhite, $"| PREP: {_visiblePrepMaps}");
+                ImGui.TextColored(ColWhite, Loc.T($"| PREP: {_visiblePrepMaps}", $"| ПОДГОТ: {_visiblePrepMaps}"));
             }
             if (_visibleLowQpMaps > 0)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(ColCyan, $"| LOW Q/P: {_visibleLowQpMaps}");
+                ImGui.TextColored(ColCyan, Loc.T($"| LOW Q/P: {_visibleLowQpMaps}", $"| МАЛО Q/P: {_visibleLowQpMaps}"));
             }
             if (_visibleCautionMaps > 0)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(ColOrange, $"| CAUTION: {_visibleCautionMaps}");
+                ImGui.TextColored(ColOrange, Loc.T($"| CAUTION: {_visibleCautionMaps}", $"| ОСТОРОЖНО: {_visibleCautionMaps}"));
             }
             if (_visibleRerollMaps > 0)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(ColRed, $"| REROLL: {_visibleRerollMaps}");
+                ImGui.TextColored(ColRed, Loc.T($"| REROLL: {_visibleRerollMaps}", $"| РЕРОЛЛ: {_visibleRerollMaps}"));
             }
             if (_visibleBrickedMaps > 0)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(ColPurple, $"| BRICKED: {_visibleBrickedMaps}");
+                ImGui.TextColored(ColPurple, Loc.T($"| BRICKED: {_visibleBrickedMaps}", $"| СЛОМАНО: {_visibleBrickedMaps}"));
             }
         }
         ImGui.End();
@@ -839,8 +843,8 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             if (item.Address == _lastHoverMapAddr && wasNotGood && nowGood)
             {
                 _craftStopBannerText = eval.Verdict == MapCraftVerdict.Juicy
-                    ? $"STOP - JUICY SAFE MAP! (Q:{eval.Quantity}% P:{eval.PackSize}%)"
-                    : $"STOP - SAFE MAP! (Q:{eval.Quantity}% P:{eval.PackSize}%)";
+                    ? Loc.T($"STOP - JUICY SAFE MAP! (Q:{eval.Quantity}% P:{eval.PackSize}%)", $"СТОП — ЖИРНАЯ БЕЗОПАСНАЯ КАРТА! (Q:{eval.Quantity}% P:{eval.PackSize}%)")
+                    : Loc.T($"STOP - SAFE MAP! (Q:{eval.Quantity}% P:{eval.PackSize}%)", $"СТОП — КАРТА БЕЗОПАСНА! (Q:{eval.Quantity}% P:{eval.PackSize}%)");
                 _craftStopBannerUntil = GameController.ElapsedMs / 1000.0 + 2.5;
                 if (Settings.CraftStopSound.Value)
                 {
@@ -862,19 +866,21 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             {
                 var (title, col) = eval.Verdict switch
                 {
-                    MapCraftVerdict.Juicy => ("JUICY & SAFE!", ColGold),
-                    MapCraftVerdict.Safe => ("SAFE TO RUN", ColGreen),
-                    MapCraftVerdict.NeedsPrep => ("NEEDS PREP", ColWhite),
-                    MapCraftVerdict.LowQuantOrPack => ($"SAFE, LOW Q/P", ColCyan),
-                    MapCraftVerdict.Caution => ("CAUTION", ColOrange),
-                    MapCraftVerdict.BrickedCorrupted => ("BRICKED (CORRUPTED)", ColPurple),
-                    _ => ("DANGER - REROLL!", ColRed)
+                    MapCraftVerdict.Juicy => (Loc.T("JUICY & SAFE!", "ЖИРНАЯ И БЕЗОПАСНАЯ!"), ColGold),
+                    MapCraftVerdict.Safe => (Loc.T("SAFE TO RUN", "БЕЗОПАСНО БЕЖАТЬ"), ColGreen),
+                    MapCraftVerdict.NeedsPrep => (Loc.T("NEEDS PREP", "НУЖНА ПОДГОТОВКА"), ColWhite),
+                    MapCraftVerdict.LowQuantOrPack => (Loc.T("SAFE, LOW Q/P", "БЕЗОПАСНА, МАЛО Q/P"), ColCyan),
+                    MapCraftVerdict.Caution => (Loc.T("CAUTION", "ОСТОРОЖНО"), ColOrange),
+                    MapCraftVerdict.BrickedCorrupted => (Loc.T("BRICKED (CORRUPTED)", "СЛОМАНА (ОСКВЕРН.)"), ColPurple),
+                    _ => (Loc.T("DANGER - REROLL!", "ОПАСНО — РЕРОЛЛ!"), ColRed)
                 };
 
                 ImGui.TextColored(col, $"[{title}] {eval.MapName}");
-                ImGui.TextColored(ColYellow, $"NEXT ORB: {eval.NextOrbHint}");
+                ImGui.TextColored(ColYellow, Loc.T($"NEXT ORB: {eval.NextOrbHint}", $"СЛЕД. СФЕРА: {eval.NextOrbHint}"));
                 if (eval.Quantity > 0 || eval.PackSize > 0 || eval.Quality > 0)
-                    ImGui.TextColored(ColGray, $"Quant: +{eval.Quantity}% | Pack: +{eval.PackSize}% | Qual: {eval.Quality}% | Risk: {eval.HighRiskModCount}/{_mapProfile.MaxHighRiskCombo}");
+                    ImGui.TextColored(ColGray, Loc.T(
+                        $"Quant: +{eval.Quantity}% | Pack: +{eval.PackSize}% | Qual: {eval.Quality}% | Risk: {eval.HighRiskModCount}/{_mapProfile.MaxHighRiskCombo}",
+                        $"Quant: +{eval.Quantity}% | Pack: +{eval.PackSize}% | Кач-во: {eval.Quality}% | Риск: {eval.HighRiskModCount}/{_mapProfile.MaxHighRiskCombo}"));
 
                 foreach (var b in eval.BannedReasons)
                     ImGui.TextColored(ColRed, " X " + b);
@@ -1599,30 +1605,30 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             double netMH = _xpTracker.GetSessionNetMillionsPerHour();
             var eta = _xpTracker.GetEtaToNextLevel();
 
-            ImGui.TextColored(ColCyan, $"Lvl {_xpTracker.CurrentLevel} ({_xpTracker.CurrentLevelPct:F2}%%)");
+            ImGui.TextColored(ColCyan, Loc.T($"Lvl {_xpTracker.CurrentLevel} ({_xpTracker.CurrentLevelPct:F2}%%)", $"Ур. {_xpTracker.CurrentLevel} ({_xpTracker.CurrentLevelPct:F2}%%)"));
             ImGui.SameLine();
-            ImGui.TextColored(netPctH >= 0 ? ColGreen : ColRed, $"| {netPctH:+0.0;-0.0;0.0}%%/h ({netMH:+0.0;-0.0;0.0}M/h)");
+            ImGui.TextColored(netPctH >= 0 ? ColGreen : ColRed, Loc.T($"| {netPctH:+0.0;-0.0;0.0}%%/h ({netMH:+0.0;-0.0;0.0}M/h)", $"| {netPctH:+0.0;-0.0;0.0}%%/ч ({netMH:+0.0;-0.0;0.0}M/ч)"));
             ImGui.SameLine();
-            ImGui.TextColored(ColGray, $"| ETA: {eta}");
+            ImGui.TextColored(ColGray, Loc.T($"| ETA: {eta}", $"| До апа: {eta}"));
 
             var run = _xpTracker.ActiveRun;
             if (run != null)
             {
                 var dur = TimeSpan.FromSeconds(run.DurationSec);
                 ImGui.SameLine();
-                ImGui.TextColored(ColWhite, $"| Map: {run.NetLevelPct:+0.00;-0.00;0.00}%% ({(int)dur.TotalMinutes}:{dur.Seconds:D2})");
+                ImGui.TextColored(ColWhite, Loc.T($"| Map: {run.NetLevelPct:+0.00;-0.00;0.00}%% ({(int)dur.TotalMinutes}:{dur.Seconds:D2})", $"| Карта: {run.NetLevelPct:+0.00;-0.00;0.00}%% ({(int)dur.TotalMinutes}:{dur.Seconds:D2})"));
             }
 
             if (_xpTracker.SessionLostXp > 0)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(ColRed, $"| Lost: -{_xpTracker.XpToLevelPct(_xpTracker.SessionLostXp):F1}%%");
+                ImGui.TextColored(ColRed, Loc.T($"| Lost: -{_xpTracker.XpToLevelPct(_xpTracker.SessionLostXp):F1}%%", $"| Потери: -{_xpTracker.XpToLevelPct(_xpTracker.SessionLostXp):F1}%%"));
             }
 
             if (_xpTracker.LowXpAlert)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(ColYellow, "| [Low XP/min -> Next map!]");
+                ImGui.TextColored(ColYellow, Loc.T("| [Low XP/min -> Next map!]", "| [Мало XP/мин -> След. карта!]"));
             }
         }
         ImGui.End();
@@ -1645,7 +1651,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             int effRuns = Math.Max(runs, deaths);
             float rate = effRuns > 0 ? (float)deaths / effRuns * 100f : 0f;
             if (minRate > 0 && rate < minRate) continue;
-            var detail = runs > 0 ? $"{deaths}/{effRuns} = {rate:F0}%" : $"{deaths} deaths";
+            var detail = runs > 0 ? $"{deaths}/{effRuns} = {rate:F0}%" : Loc.T($"{deaths} deaths", $"смертей: {deaths}");
             risky.Add($"{m.Label} ({detail})");
         }
 
@@ -1664,13 +1670,13 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         {
             if (risky.Count > 0)
             {
-                ImGui.TextColored(ColRed, "RISKY MAP (mods from your past deaths):");
+                ImGui.TextColored(ColRed, Loc.T("RISKY MAP (mods from your past deaths):", "ОПАСНАЯ КАРТА (моды из твоих смертей):"));
                 foreach (var line in risky.Take(4))
                     ImGui.TextColored(ColOrange, " - " + line);
             }
             if (badAltars.Count > 0)
             {
-                ImGui.TextColored(ColPurple, "DANGEROUS ALTAR MODS ACTIVE:");
+                ImGui.TextColored(ColPurple, Loc.T("DANGEROUS ALTAR MODS ACTIVE:", "ОПАСНЫЕ МОДЫ АЛТАРЯ:"));
                 foreach (var line in badAltars.Take(3))
                     ImGui.TextColored(ColYellow, " - " + line);
             }
@@ -1744,7 +1750,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
                         if (e == null || !e.IsValid || e.DistancePlayer > 18f) continue;
                         if (MapModCatalog.IsDangerousEffect(e.Metadata))
                         {
-                            causes.Add("Лужа/эффект: " + ShortMetadata(e.Metadata));
+                            causes.Add(Loc.T("Ground/effect: ", "Лужа/эффект: ") + ShortMetadata(e.Metadata));
                             if (causes.Count >= 2) break;
                         }
                     }
@@ -1755,8 +1761,8 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             if (causes.Count == 0 && latest.Debuffs.Count > 0)
                 causes.Add(latest.Debuffs[0].DisplayName);
 
-            var reasonStr = causes.Count > 0 ? string.Join(", ", causes.Take(3)) : "Неизвестная постепенка (лужа/аура врага — отойди!)";
-            _liveDegenText = $"[ПОСТЕПЕНКА -{ratePerSec}/сек] {reasonStr}";
+            var reasonStr = causes.Count > 0 ? string.Join(", ", causes.Take(3)) : Loc.T("Unknown degen (ground/enemy aura — move!)", "Неизвестная постепенка (лужа/аура врага — отойди!)");
+            _liveDegenText = Loc.T($"[DEGEN -{ratePerSec}/sec] {reasonStr}", $"[ПОСТЕПЕНКА -{ratePerSec}/сек] {reasonStr}");
             _liveDegenUntil = nowSec + 1.1;
         }
         catch { /* safe ignore */ }
@@ -1788,7 +1794,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         if (ImGui.Begin("##DeathRecapBombAlert", flags))
         {
             foreach (var b in _activeBombs.Take(3))
-                ImGui.TextColored(ColYellow, "[DODGE!] " + b);
+                ImGui.TextColored(ColYellow, Loc.T("[DODGE!] ", "[ОТХОДИ!] ") + b);
         }
         ImGui.End();
     }
@@ -1796,7 +1802,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
     private void RenderMainWindow()
     {
         ImGui.SetNextWindowSize(new Vector2(840, 610), ImGuiCond.FirstUseEver);
-        if (!ImGui.Begin($"DeathRecap & Map Crafter — {_activeCharName} (F8)", ref _showWindow))
+        if (!ImGui.Begin(Loc.T($"DeathRecap & Map Crafter — {_activeCharName} (F8)", $"DeathRecap и Крафт карт — {_activeCharName} (F8)"), ref _showWindow))
         {
             ImGui.End();
             return;
@@ -1804,32 +1810,32 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
         if (ImGui.BeginTabBar("##DeathRecapTabs"))
         {
-            if (ImGui.BeginTabItem("Death Recap"))
+            if (ImGui.BeginTabItem(Loc.T("Death Recap##tab1", "Разбор смерти##tab1")))
             {
                 RenderDeathDetailTab();
                 ImGui.EndTabItem();
             }
-            if (ImGui.BeginTabItem("Map Crafter & Blacklist"))
+            if (ImGui.BeginTabItem(Loc.T("Map Crafter & Blacklist##tab2", "Крафт карт и Бан-лист##tab2")))
             {
                 RenderMapCrafterTab();
                 ImGui.EndTabItem();
             }
-            if (ImGui.BeginTabItem("XP & Maps"))
+            if (ImGui.BeginTabItem(Loc.T("XP & Maps##tab3", "Опыт и Карты##tab3")))
             {
                 RenderXpTab();
                 ImGui.EndTabItem();
             }
-            if (ImGui.BeginTabItem($"History ({_history.Count})"))
+            if (ImGui.BeginTabItem(Loc.T($"History ({_history.Count})##tab4", $"История ({_history.Count})##tab4")))
             {
                 RenderHistoryTab();
                 ImGui.EndTabItem();
             }
-            if (ImGui.BeginTabItem("Deadly Mods & Stats"))
+            if (ImGui.BeginTabItem(Loc.T("Deadly Mods & Stats##tab5", "Смертельные моды##tab5")))
             {
                 RenderStatsTab();
                 ImGui.EndTabItem();
             }
-            if (ImGui.BeginTabItem("Current Map & Altars"))
+            if (ImGui.BeginTabItem(Loc.T("Current Map & Altars##tab6", "Текущая карта##tab6")))
             {
                 RenderCurrentMapTab();
                 ImGui.EndTabItem();
@@ -1842,55 +1848,55 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
     private void RenderMapCrafterTab()
     {
-        ImGui.TextColored(ColCyan, $"Map Safety Profile for: {_activeCharName}");
+        ImGui.TextColored(ColCyan, Loc.T($"Map Safety Profile for: {_activeCharName}", $"Профиль безопасности карт: {_activeCharName}"));
         if (_visibleSafeMaps + _visibleRerollMaps + _visibleCautionMaps > 0)
         {
             ImGui.SameLine();
-            ImGui.TextColored(ColGreen, $"  | Visible Maps: {_visibleSafeMaps} SAFE");
+            ImGui.TextColored(ColGreen, Loc.T($"  | Visible Maps: {_visibleSafeMaps} SAFE", $"  | Видно карт: {_visibleSafeMaps} ГОТОВО"));
             ImGui.SameLine();
-            ImGui.TextColored(ColOrange, $"{_visibleCautionMaps} CAUTION");
+            ImGui.TextColored(ColOrange, Loc.T($"{_visibleCautionMaps} CAUTION", $"{_visibleCautionMaps} ОСТОРОЖНО"));
             ImGui.SameLine();
-            ImGui.TextColored(ColRed, $"{_visibleRerollMaps} REROLL");
+            ImGui.TextColored(ColRed, Loc.T($"{_visibleRerollMaps} REROLL", $"{_visibleRerollMaps} РЕРОЛЛ"));
         }
 
         // Auto-Detect My Build (primary buttons!)
         ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.16f, 0.52f, 0.28f, 1f));
-        if (ImGui.Button("Auto-Detect My Build (Farm)"))
+        if (ImGui.Button(Loc.T("Auto-Detect My Build (Farm)", "Определить билд (Фарм)")))
         {
             _lastBuildScan = BuildAnalyzer.AnalyzeAndConfigure(GameController, _mapProfile, strictXpMode: false);
             SaveCharacterMapProfile();
-            ShowToast($"Auto-configured {_mapProfile.BannedRuleIds.Count} mods for {_activeCharName}!");
+            ShowToast(Loc.T($"Auto-configured {_mapProfile.BannedRuleIds.Count} mods for {_activeCharName}!", $"Настроено {_mapProfile.BannedRuleIds.Count} модов для {_activeCharName}!"));
         }
         ImGui.PopStyleColor();
         ImGui.SameLine();
         ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.18f, 0.40f, 0.68f, 1f));
-        if (ImGui.Button("Auto-Detect My Build (Strict XP)"))
+        if (ImGui.Button(Loc.T("Auto-Detect My Build (Strict XP)", "Определить билд (Строгий XP)")))
         {
             _lastBuildScan = BuildAnalyzer.AnalyzeAndConfigure(GameController, _mapProfile, strictXpMode: true);
             SaveCharacterMapProfile();
-            ShowToast($"Strict XP: configured {_mapProfile.BannedRuleIds.Count} mods!");
+            ShowToast(Loc.T($"Strict XP: configured {_mapProfile.BannedRuleIds.Count} mods!", $"Строгий XP: настроено {_mapProfile.BannedRuleIds.Count} модов!"));
         }
         ImGui.PopStyleColor();
         ImGui.SameLine();
-        if (ImGui.SmallButton("Sync from My Deaths"))
+        if (ImGui.SmallButton(Loc.T("Sync from My Deaths", "Подтянуть из смертей")))
         {
             int added = MapCrafter.SyncBannedFromDeaths(_mapProfile, _mapModDeathCounts, Settings.MapRiskMinDeaths.Value);
             SaveCharacterMapProfile();
-            ShowToast($"Added {added} mods from your death history!");
+            ShowToast(Loc.T($"Added {added} mods from your death history!", $"Добавлено {added} модов из истории смертей!"));
         }
         ImGui.SameLine();
-        if (ImGui.SmallButton("Clear All"))
+        if (ImGui.SmallButton(Loc.T("Clear All", "Очистить всё")))
         {
             _mapProfile.BannedRuleIds.Clear();
             _lastBuildScan = null;
             SaveCharacterMapProfile();
-            ShowToast("Blacklist cleared.");
+            ShowToast(Loc.T("Blacklist cleared.", "Чёрный список очищен."));
         }
 
         if (_lastBuildScan != null && !string.IsNullOrEmpty(_lastBuildScan.SummaryLine))
         {
-            ImGui.TextColored(ColYellow, "Scan: " + _lastBuildScan.SummaryLine);
-            if (ImGui.CollapsingHeader($"Why these {_lastBuildScan.BannedExplanations.Count} mods were auto-banned (click to view)"))
+            ImGui.TextColored(ColYellow, Loc.T("Scan: ", "Скан: ") + _lastBuildScan.SummaryLine);
+            if (ImGui.CollapsingHeader(Loc.T($"Why these {_lastBuildScan.BannedExplanations.Count} mods were auto-banned (click to view)", $"Почему забанены эти {_lastBuildScan.BannedExplanations.Count} модов (нажми чтобы открыть)")))
             {
                 foreach (var ex in _lastBuildScan.BannedExplanations)
                     ImGui.TextColored(ColOrange, " - " + ex);
@@ -1903,7 +1909,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         ImGui.Spacing();
         int maxCombo = _mapProfile.MaxHighRiskCombo;
         ImGui.SetNextItemWidth(130);
-        if (ImGui.SliderInt("Max Risk Combo", ref maxCombo, 0, 5))
+        if (ImGui.SliderInt(Loc.T("Max Risk Combo", "Макс. комбо риска"), ref maxCombo, 0, 5))
         {
             _mapProfile.MaxHighRiskCombo = maxCombo;
             SaveCharacterMapProfile();
@@ -1911,7 +1917,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         ImGui.SameLine();
         int minQ = _mapProfile.MinItemQuantity;
         ImGui.SetNextItemWidth(130);
-        if (ImGui.SliderInt("Min Quant %", ref minQ, 0, 120))
+        if (ImGui.SliderInt(Loc.T("Min Quant %", "Мин. Quant %"), ref minQ, 0, 120))
         {
             _mapProfile.MinItemQuantity = minQ;
             SaveCharacterMapProfile();
@@ -1919,7 +1925,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         ImGui.SameLine();
         int minP = _mapProfile.MinPackSize;
         ImGui.SetNextItemWidth(130);
-        if (ImGui.SliderInt("Min Pack %", ref minP, 0, 50))
+        if (ImGui.SliderInt(Loc.T("Min Pack %", "Мин. Pack %"), ref minP, 0, 50))
         {
             _mapProfile.MinPackSize = minP;
             SaveCharacterMapProfile();
@@ -1927,7 +1933,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
         int jQ = _mapProfile.JuicyMinQuantity;
         ImGui.SetNextItemWidth(130);
-        if (ImGui.SliderInt("Juicy Quant %", ref jQ, 0, 150))
+        if (ImGui.SliderInt(Loc.T("Juicy Quant %", "Жирная Quant %"), ref jQ, 0, 150))
         {
             _mapProfile.JuicyMinQuantity = jQ;
             SaveCharacterMapProfile();
@@ -1935,14 +1941,14 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         ImGui.SameLine();
         int jP = _mapProfile.JuicyMinPackSize;
         ImGui.SetNextItemWidth(130);
-        if (ImGui.SliderInt("Juicy Pack %", ref jP, 0, 60))
+        if (ImGui.SliderInt(Loc.T("Juicy Pack %", "Жирная Pack %"), ref jP, 0, 60))
         {
             _mapProfile.JuicyMinPackSize = jP;
             SaveCharacterMapProfile();
         }
 
         bool autoBan = _mapProfile.AutoBanFromDeaths;
-        if (ImGui.Checkbox($"Auto-ban after {Settings.MapRiskMinDeaths.Value}+ deaths", ref autoBan))
+        if (ImGui.Checkbox(Loc.T($"Auto-ban after {Settings.MapRiskMinDeaths.Value}+ deaths", $"Авто-бан от {Settings.MapRiskMinDeaths.Value}+ смертей"), ref autoBan))
         {
             _mapProfile.AutoBanFromDeaths = autoBan;
             SaveCharacterMapProfile();
@@ -1950,21 +1956,21 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         ImGui.SameLine();
         int minDeathRate = _mapProfile.AutoBanMinDeathRatePct;
         ImGui.SetNextItemWidth(115);
-        if (ImGui.SliderInt("Min Death %", ref minDeathRate, 0, 100))
+        if (ImGui.SliderInt(Loc.T("Min Death %", "Порог смертн. %"), ref minDeathRate, 0, 100))
         {
             _mapProfile.AutoBanMinDeathRatePct = minDeathRate;
             SaveCharacterMapProfile();
         }
         ImGui.SameLine();
         bool reqQual = _mapProfile.Require20Quality;
-        if (ImGui.Checkbox("Chisel to 20% hint", ref reqQual))
+        if (ImGui.Checkbox(Loc.T("Chisel to 20% hint", "Подсказка Резцов 20%"), ref reqQual))
         {
             _mapProfile.Require20Quality = reqQual;
             SaveCharacterMapProfile();
         }
         ImGui.SameLine();
         bool vaalHint = _mapProfile.SuggestVaalOnSafe;
-        if (ImGui.Checkbox("Suggest Vaal on Safe", ref vaalHint))
+        if (ImGui.Checkbox(Loc.T("Suggest Vaal on Safe", "Советовать Ваал"), ref vaalHint))
         {
             _mapProfile.SuggestVaalOnSafe = vaalHint;
             SaveCharacterMapProfile();
@@ -1973,25 +1979,25 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         // Live generated Crafting Regex (includes both manual and auto-banned rules)
         var craftRegex = MapCrafter.BuildCraftRegex(_mapProfile, _mapModDeathCounts, Settings.MapRiskMinDeaths.Value);
         ImGui.Separator();
-        ImGui.TextColored(ColGreen, $"CRAFTING REGEX ({craftRegex.Length}/250 chars) — paste into Stash search:");
+        ImGui.TextColored(ColGreen, Loc.T($"CRAFTING REGEX ({craftRegex.Length}/250 chars) — paste into Stash search:", $"REGEX ДЛЯ ТАЙНИКА ({craftRegex.Length}/250 симв.) — вставь в поиск тайника:"));
         ImGui.SameLine();
-        if (ImGui.SmallButton("Copy Craft Regex"))
+        if (ImGui.SmallButton(Loc.T("Copy Craft Regex", "Копировать Regex")))
         {
             CopyToClipboardSafe(craftRegex);
-            ShowToast("Craft Regex copied to clipboard!");
+            ShowToast(Loc.T("Craft Regex copied to clipboard!", "Regex скопирован в буфер!"));
         }
         if (GameController.ElapsedMs / 1000.0 < _toastUntil)
         {
             ImGui.SameLine();
-            ImGui.TextColored(ColGreen, _toastText);
+            ImGui.TextColored(ColGreen, Esc(_toastText));
         }
         if (!string.IsNullOrEmpty(craftRegex))
             ImGui.TextWrapped(craftRegex);
         else
-            ImGui.TextColored(ColGray, "Select mods below to generate regex.");
+            ImGui.TextColored(ColGray, Loc.T("Select mods below to generate regex.", "Выбери моды ниже, чтобы собрать regex."));
 
         ImGui.Separator();
-        ImGui.TextColored(ColYellow, $"BANNED MAP MODS ({MapCrafter.Rules.Length} rules — checked or [AUTO] = Red X + excluded in Regex):");
+        ImGui.TextColored(ColYellow, Loc.T($"BANNED MAP MODS ({MapCrafter.Rules.Length} rules — checked or [AUTO] = Red X + excluded in Regex):", $"ЧЁРНЫЙ СПИСОК МОДОВ ({MapCrafter.Rules.Length} правил — галочка или [АВТО] = красный X + в Regex):"));
 
         // Two-column checklist of all map rules
         ImGui.BeginChild("##MapRulesScroll", new Vector2(0, 0));
@@ -2002,8 +2008,8 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             bool banned = _mapProfile.BannedRuleIds.Contains(rule.Id);
             var mortality = MapCrafter.EvaluateRuleMortality(rule, _mapProfile, _mapModDeathCounts, Settings.MapRiskMinDeaths.Value);
             var statTag = MapCrafter.FormatMortalityTag(mortality);
-            var autoTag = (!banned && mortality.IsAutoBanned) ? " [AUTO]" : "";
-            var label = $"{rule.Name}{statTag}{autoTag}##{rule.Id}";
+            var autoTag = (!banned && mortality.IsAutoBanned) ? Loc.T(" [AUTO]", " [АВТО]") : "";
+            var label = $"{rule.DisplayName}{statTag}{autoTag}##{rule.Id}";
 
             ImGui.PushStyleColor(ImGuiCol.Text, (banned || mortality.IsAutoBanned) ? ColRed : RiskColor(rule.Risk));
             if (ImGui.Checkbox(label, ref banned))
@@ -2023,10 +2029,10 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
     {
         if (_history.Count == 0)
         {
-            ImGui.TextColored(ColGray, "No deaths or near-deaths recorded yet.");
-            ImGui.TextColored(ColGray, "This window will auto-open as soon as you die in a combat zone.");
+            ImGui.TextColored(ColGray, Loc.T("No deaths or near-deaths recorded yet.", "Смертей и просадок пока не записано."));
+            ImGui.TextColored(ColGray, Loc.T("This window will auto-open as soon as you die in a combat zone.", "Окно откроется само, как только ты умрёшь в боевой зоне."));
             ImGui.Spacing();
-            if (ImGui.Button("Add Test Death (preview UI)"))
+            if (ImGui.Button(Loc.T("Add Test Death (preview UI)", "Добавить тест-смерть (проверить окно)")))
                 AddTestDeathRecord();
             return;
         }
@@ -2046,15 +2052,17 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
         ImGui.TextColored(catColor, $"[{rec.CategoryLabel}]");
         ImGui.SameLine();
-        ImGui.Text($"{rec.AreaName} (lvl {rec.AreaLevel}) | {rec.LeagueMechanic} - {rec.Timestamp:HH:mm:ss dd.MM}");
+        ImGui.Text(Loc.T(
+            $"{rec.AreaName} (lvl {rec.AreaLevel}) | {rec.LeagueMechanic} - {rec.Timestamp:HH:mm:ss dd.MM}",
+            $"{rec.AreaName} (ур. {rec.AreaLevel}) | {rec.LeagueMechanic} - {rec.Timestamp:HH:mm:ss dd.MM}"));
 
-        if (ImGui.SmallButton("Скопировать отчёт"))
+        if (ImGui.SmallButton(Loc.T("Copy Report", "Скопировать отчёт")))
         {
             CopyToClipboardSafe(MapModCatalog.BuildClipboardReport(rec));
-            ShowToast("Отчёт скопирован в буфер!");
+            ShowToast(Loc.T("Report copied to clipboard!", "Отчёт скопирован в буфер!"));
         }
         ImGui.SameLine();
-        if (ImGui.SmallButton("Скриншоты"))
+        if (ImGui.SmallButton(Loc.T("Screenshots", "Скриншоты")))
         {
             try
             {
@@ -2064,13 +2072,14 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             catch { /* ignore */ }
         }
         ImGui.SameLine();
-        if (ImGui.SmallButton("Тест"))
+        if (ImGui.SmallButton(Loc.T("Test", "Тест")))
             AddTestDeathRecord();
         ImGui.SameLine();
-        if (ImGui.SmallButton("Сброс настроек"))
+        if (ImGui.SmallButton(Loc.T("Reset Settings", "Сброс настроек")))
         {
             Settings.ApplyDefaults();
-            ShowToast("Настройки сброшены!");
+            Loc.Refresh(Settings.Language.Value, GameController?.Area?.CurrentArea?.DisplayName);
+            ShowToast(Loc.T("Settings reset!", "Настройки сброшены!"));
         }
 
         if (GameController.ElapsedMs / 1000.0 < _toastUntil)
@@ -2079,17 +2088,19 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             ImGui.TextColored(ColGreen, Esc(_toastText));
         }
 
-        ImGui.Text(Esc($"Пул: {rec.MaxHp} ХП + {rec.MaxEs} ЭЩ | Макс. удар: -{rec.LargestSingleHit} ({rec.LargestHitPct:F0}%) | Время падения: {rec.TimeToDieSec:F2}с | Остаток ЭЩ: {rec.RemainingEsAtDeath}"));
+        ImGui.Text(Esc(Loc.T(
+            $"Pool: {rec.MaxHp} HP + {rec.MaxEs} ES | Max Hit: -{rec.LargestSingleHit} ({rec.LargestHitPct:F0}%) | Time to die: {rec.TimeToDieSec:F2}s | ES left: {rec.RemainingEsAtDeath}",
+            $"Пул: {rec.MaxHp} ХП + {rec.MaxEs} ЭЩ | Макс. удар: -{rec.LargestSingleHit} ({rec.LargestHitPct:F0}%) | Время падения: {rec.TimeToDieSec:F2}с | Остаток ЭЩ: {rec.RemainingEsAtDeath}")));
         ImGui.Separator();
 
-        ImGui.TextColored(ColYellow, "ПОЧЕМУ ТЫ УМЕР (ПРОСТОЙ РАЗБОР):");
+        ImGui.TextColored(ColYellow, Loc.T("WHY YOU DIED (SUMMARY):", "ПОЧЕМУ ТЫ УМЕР (ПРОСТОЙ РАЗБОР):"));
         foreach (var line in rec.VerdictLines)
             ImGui.TextWrapped(Esc(" • " + line));
 
         if (rec.Recommendations.Count > 0)
         {
             ImGui.Spacing();
-            ImGui.TextColored(ColGreen, "ЧТО СДЕЛАТЬ:");
+            ImGui.TextColored(ColGreen, Loc.T("WHAT TO DO:", "ЧТО СДЕЛАТЬ:"));
             foreach (var r in rec.Recommendations)
                 ImGui.TextWrapped(Esc(" → " + r));
         }
@@ -2097,7 +2108,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         if (rec.MissingDefenses.Count > 0)
         {
             ImGui.Spacing();
-            ImGui.TextColored(ColOrange, "НЕ РАБОТАЛО ИЗ ЗАЩИТ:");
+            ImGui.TextColored(ColOrange, Loc.T("MISSING DEFENSES:", "НЕ РАБОТАЛО ИЗ ЗАЩИТ:"));
             foreach (var m in rec.MissingDefenses)
                 ImGui.TextWrapped(Esc(" ! " + m));
         }
@@ -2108,56 +2119,60 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         {
             ImGui.Columns(2, "##Graphs", false);
             ImGui.PushStyleColor(ImGuiCol.PlotLines, ColRed);
-            ImGui.PlotLines("ХП (посл. сек)", ref rec.HpGraph[0], rec.HpGraph.Length, 0, $"Max HP: {rec.MaxHp}", 0, rec.MaxHp, new Vector2(-1, 60));
+            ImGui.PlotLines(Loc.T("HP (last sec)", "ХП (посл. сек)"), ref rec.HpGraph[0], rec.HpGraph.Length, 0, $"Max HP: {rec.MaxHp}", 0, rec.MaxHp, new Vector2(-1, 60));
             ImGui.PopStyleColor();
             ImGui.NextColumn();
             if (rec.MaxEs > 0)
             {
                 ImGui.PushStyleColor(ImGuiCol.PlotLines, ColCyan);
-                ImGui.PlotLines("ЭЩ (посл. сек)", ref rec.EsGraph[0], rec.EsGraph.Length, 0, $"Max ES: {rec.MaxEs}", 0, rec.MaxEs, new Vector2(-1, 60));
+                ImGui.PlotLines(Loc.T("ES (last sec)", "ЭЩ (посл. сек)"), ref rec.EsGraph[0], rec.EsGraph.Length, 0, $"Max ES: {rec.MaxEs}", 0, rec.MaxEs, new Vector2(-1, 60));
                 ImGui.PopStyleColor();
             }
             ImGui.Columns(1);
         }
 
-        if (ImGui.CollapsingHeader($"Подробности: Дебаффы ({rec.DebuffsAtDeath.Count})"))
+        if (ImGui.CollapsingHeader(Loc.T($"Details: Debuffs ({rec.DebuffsAtDeath.Count})##deb", $"Подробности: Дебаффы ({rec.DebuffsAtDeath.Count})##deb")))
         {
             if (rec.DebuffsAtDeath.Count == 0)
-                ImGui.TextColored(ColGray, "  Опасных дебаффов не зафиксировано.");
+                ImGui.TextColored(ColGray, Loc.T("  No dangerous debuffs recorded.", "  Опасных дебаффов не зафиксировано."));
             else
             {
                 foreach (var d in rec.DebuffsAtDeath)
-                    ImGui.TextColored(RiskColor(d.Risk), Esc($" • {d.DisplayName} x{d.Charges} ({d.Timer:F1}с)"));
+                    ImGui.TextColored(RiskColor(d.Risk), Esc($" • {d.DisplayName} x{d.Charges} ({d.Timer:F1}{Loc.T("s", "с")})"));
             }
         }
 
         var badMods = rec.MapMods.Where(m => m.Risk >= ModRiskLevel.Medium).ToList();
         var badAltars = rec.AltarMods.Where(a => a.Risk >= ModRiskLevel.Medium).ToList();
-        if (ImGui.CollapsingHeader($"Подробности: Опасные моды карты и алтарей ({badMods.Count + badAltars.Count})"))
+        if (ImGui.CollapsingHeader(Loc.T($"Details: Dangerous Map & Altar Mods ({badMods.Count + badAltars.Count})##mods", $"Подробности: Опасные моды карты и алтарей ({badMods.Count + badAltars.Count})##mods")))
         {
             foreach (var a in badAltars)
                 ImGui.TextColored(ColPurple, Esc($" • {a.Label}"));
             foreach (var m in badMods)
                 ImGui.TextColored(RiskColor(m.Risk), Esc($" • {m.Label}"));
             if (badMods.Count == 0 && badAltars.Count == 0)
-                ImGui.TextColored(ColGray, "  Опасных модов карты не найдено.");
+                ImGui.TextColored(ColGray, Loc.T("  No dangerous map mods found.", "  Опасных модов карты не найдено."));
         }
 
-        if (ImGui.CollapsingHeader($"Подробности: Враги рядом ({rec.NearbyThreats.Count}) и таймлайн урона ({rec.Spikes.Count})"))
+        if (ImGui.CollapsingHeader(Loc.T($"Details: Nearby Enemies ({rec.NearbyThreats.Count}) & Damage Timeline ({rec.Spikes.Count})##en", $"Подробности: Враги рядом ({rec.NearbyThreats.Count}) и таймлайн урона ({rec.Spikes.Count})##en")))
         {
             foreach (var t in rec.NearbyThreats.Take(6))
             {
                 var col = t.Rarity == "Unique" ? ColOrange : t.Rarity == "Rare" ? ColYellow : ColGray;
-                var modsRu = t.DangerousMods.Count > 0
-                    ? " | Опасно: " + string.Join(", ", t.DangerousMods.Select(MapModCatalog.TranslateMonsterMod).Distinct())
+                var modsTxt = t.DangerousMods.Count > 0
+                    ? Loc.T(" | Danger: ", " | Опасно: ") + string.Join(", ", t.DangerousMods.Select(MapModCatalog.TranslateMonsterMod).Distinct())
                     : "";
-                ImGui.TextColored(col, Esc($" • [{t.Rarity}] {t.Name} (дист. {t.Distance:F0}){modsRu}"));
+                ImGui.TextColored(col, Esc(Loc.T(
+                    $" • [{t.Rarity}] {t.Name} (dist {t.Distance:F0}){modsTxt}",
+                    $" • [{t.Rarity}] {t.Name} (дист. {t.Distance:F0}){modsTxt}")));
             }
             ImGui.Separator();
             foreach (var s in rec.Spikes.TakeLast(10))
             {
                 var c = s.PoolPctLost >= 40f || s.PoolAfter == 0 ? ColRed : ColOrange;
-                ImGui.TextColored(c, Esc($" -{s.SecondsBefore:F2}с: -{s.HpLost} ХП / -{s.EsLost} ЭЩ (итого -{s.TotalLost}, {s.PoolPctLost:F0}%) -> осталось {s.PoolAfter} {s.Note}"));
+                ImGui.TextColored(c, Esc(Loc.T(
+                    $" -{s.SecondsBefore:F2}s: -{s.HpLost} HP / -{s.EsLost} ES (total -{s.TotalLost}, {s.PoolPctLost:F0}%) -> left {s.PoolAfter} {s.Note}",
+                    $" -{s.SecondsBefore:F2}с: -{s.HpLost} ХП / -{s.EsLost} ЭЩ (итого -{s.TotalLost}, {s.PoolPctLost:F0}%) -> осталось {s.PoolAfter} {s.Note}")));
             }
         }
     }
@@ -2169,32 +2184,38 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         double netPct = earnedPct - lostPct;
         var activeTs = TimeSpan.FromSeconds(_xpTracker.SessionActiveSec);
 
-        ImGui.TextColored(ColCyan, $"Level {_xpTracker.CurrentLevel} ({_xpTracker.CurrentLevelPct:F2}%%)  |  ETA to {_xpTracker.CurrentLevel + 1}: {_xpTracker.GetEtaToNextLevel()}");
+        ImGui.TextColored(ColCyan, Loc.T(
+            $"Level {_xpTracker.CurrentLevel} ({_xpTracker.CurrentLevelPct:F2}%%)  |  ETA to {_xpTracker.CurrentLevel + 1}: {_xpTracker.GetEtaToNextLevel()}",
+            $"Уровень {_xpTracker.CurrentLevel} ({_xpTracker.CurrentLevelPct:F2}%%)  |  До {_xpTracker.CurrentLevel + 1} ур.: {_xpTracker.GetEtaToNextLevel()}"));
         ImGui.SameLine();
-        if (ImGui.SmallButton("Reset Session"))
+        if (ImGui.SmallButton(Loc.T("Reset Session", "Сбросить сессию")))
         {
             _xpTracker.ResetSession(GameController.ElapsedMs / 1000.0);
-            ShowToast("XP session reset.");
+            ShowToast(Loc.T("XP session reset.", "Сессия опыта сброшена."));
         }
         ImGui.SameLine();
-        if (ImGui.SmallButton("Clear Map Log"))
+        if (ImGui.SmallButton(Loc.T("Clear Map Log", "Очистить журнал")))
         {
             _xpTracker.ClearHistory();
-            ShowToast("Map XP log cleared.");
+            ShowToast(Loc.T("Map XP log cleared.", "Журнал карт очищен."));
         }
 
-        ImGui.Text($"Combat time: {(int)activeTs.TotalMinutes}m {activeTs.Seconds:D2}s  |  Gross XP/h: +{_xpTracker.GetSessionGrossPctPerHour():F1}%%/h  |  Net XP/h: {_xpTracker.GetSessionNetPctPerHour():+0.0;-0.0;0.0}%%/h ({_xpTracker.GetSessionNetMillionsPerHour():+0.0;-0.0;0.0}M/h)");
-        ImGui.TextColored(ColGreen, $"Session Earned: +{earnedPct:F2}%%");
+        ImGui.Text(Loc.T(
+            $"Combat time: {(int)activeTs.TotalMinutes}m {activeTs.Seconds:D2}s  |  Gross XP/h: +{_xpTracker.GetSessionGrossPctPerHour():F1}%%/h  |  Net XP/h: {_xpTracker.GetSessionNetPctPerHour():+0.0;-0.0;0.0}%%/h ({_xpTracker.GetSessionNetMillionsPerHour():+0.0;-0.0;0.0}M/h)",
+            $"В бою: {(int)activeTs.TotalMinutes}м {activeTs.Seconds:D2}с  |  Грязный XP/ч: +{_xpTracker.GetSessionGrossPctPerHour():F1}%%/ч  |  Чистый XP/ч: {_xpTracker.GetSessionNetPctPerHour():+0.0;-0.0;0.0}%%/ч ({_xpTracker.GetSessionNetMillionsPerHour():+0.0;-0.0;0.0}M/ч)"));
+        ImGui.TextColored(ColGreen, Loc.T($"Session Earned: +{earnedPct:F2}%%", $"Набрано за сессию: +{earnedPct:F2}%%"));
         ImGui.SameLine();
-        ImGui.TextColored(lostPct > 0 ? ColRed : ColGray, $" | Lost on Deaths ({_xpTracker.SessionDeaths}): -{lostPct:F2}%%");
+        ImGui.TextColored(lostPct > 0 ? ColRed : ColGray, Loc.T($" | Lost on Deaths ({_xpTracker.SessionDeaths}): -{lostPct:F2}%%", $" | Потеряно на смертях ({_xpTracker.SessionDeaths}): -{lostPct:F2}%%"));
         ImGui.SameLine();
-        ImGui.TextColored(netPct >= 0 ? ColCyan : ColRed, $" | Net: {netPct:+0.00;-0.00;0.00}%%");
+        ImGui.TextColored(netPct >= 0 ? ColCyan : ColRed, Loc.T($" | Net: {netPct:+0.00;-0.00;0.00}%%", $" | Итого: {netPct:+0.00;-0.00;0.00}%%"));
 
         if (_xpTracker.ActiveRun != null)
         {
             var r = _xpTracker.ActiveRun;
             var d = TimeSpan.FromSeconds(r.DurationSec);
-            ImGui.TextColored(ColYellow, $"Active Map: {r.AreaName} (lvl {r.AreaLevel}) | {(int)d.TotalMinutes}:{d.Seconds:D2} | Net {r.NetLevelPct:+0.00;-0.00;0.00}%% ({r.NetPctPerHour:+0.0;-0.0;0.0}%%/h) | Deaths: {r.Deaths}");
+            ImGui.TextColored(ColYellow, Loc.T(
+                $"Active Map: {r.AreaName} (lvl {r.AreaLevel}) | {(int)d.TotalMinutes}:{d.Seconds:D2} | Net {r.NetLevelPct:+0.00;-0.00;0.00}%% ({r.NetPctPerHour:+0.0;-0.0;0.0}%%/h) | Deaths: {r.Deaths}",
+                $"Текущая карта: {r.AreaName} (ур. {r.AreaLevel}) | {(int)d.TotalMinutes}:{d.Seconds:D2} | Чистый {r.NetLevelPct:+0.00;-0.00;0.00}%% ({r.NetPctPerHour:+0.0;-0.0;0.0}%%/ч) | Смертей: {r.Deaths}"));
         }
 
         ImGui.Separator();
@@ -2202,12 +2223,12 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         var runs = _xpTracker.Runs;
         if (runs.Count == 0)
         {
-            ImGui.TextColored(ColGray, "Finish 1-2 maps to see your Map XP/hour leaderboard here.");
+            ImGui.TextColored(ColGray, Loc.T("Finish 1-2 maps to see your Map XP/hour leaderboard here.", "Пройди 1–2 карты, чтобы увидеть рейтинг карт по XP/час."));
             return;
         }
 
         // Leaderboard: Best Maps by Net XP/hour
-        ImGui.TextColored(ColGreen, "BEST MAPS BY NET XP/HOUR:");
+        ImGui.TextColored(ColGreen, Loc.T("BEST MAPS BY NET XP/HOUR:", "ЛУЧШИЕ КАРТЫ ПО ЧИСТОМУ XP/ЧАС:"));
         var byMap = runs
             .GroupBy(r => r.AreaName)
             .Select(g => new
@@ -2228,35 +2249,40 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         {
             var dur = TimeSpan.FromSeconds(bm.AvgDur);
             var col = bm.Deaths > 0 ? ColOrange : (bm.AvgNetPctH >= 20 ? ColGreen : ColWhite);
-            ImGui.TextColored(col, $" - {bm.Area} ({bm.Count} runs, avg {(int)dur.TotalMinutes}:{dur.Seconds:D2}): avg {bm.AvgNetPct:+0.00;-0.00;0.00}%%/map | Net {bm.AvgNetPctH:+0.0;-0.0;0.0}%%/h (Gross +{bm.AvgGrossPctH:F1}%%/h) | Deaths: {bm.Deaths}");
+            ImGui.TextColored(col, Loc.T(
+                $" - {bm.Area} ({bm.Count} runs, avg {(int)dur.TotalMinutes}:{dur.Seconds:D2}): avg {bm.AvgNetPct:+0.00;-0.00;0.00}%%/map | Net {bm.AvgNetPctH:+0.0;-0.0;0.0}%%/h (Gross +{bm.AvgGrossPctH:F1}%%/h) | Deaths: {bm.Deaths}",
+                $" - {bm.Area} ({bm.Count} карт, ср. {(int)dur.TotalMinutes}:{dur.Seconds:D2}): ср. {bm.AvgNetPct:+0.00;-0.00;0.00}%%/карта | Чист. {bm.AvgNetPctH:+0.0;-0.0;0.0}%%/ч (Грязн. +{bm.AvgGrossPctH:F1}%%/ч) | Смертей: {bm.Deaths}"));
         }
 
         ImGui.Separator();
-        ImGui.TextColored(ColCyan, $"RECENT MAPS ({runs.Count}):");
+        ImGui.TextColored(ColCyan, Loc.T($"RECENT MAPS ({runs.Count}):", $"ПОСЛЕДНИЕ КАРТЫ ({runs.Count}):"));
         ImGui.BeginChild("##XpRunsScroll", new Vector2(0, 0));
         foreach (var r in runs.Take(40))
         {
             var dur = TimeSpan.FromSeconds(r.DurationSec);
             var col = r.Deaths > 0 ? ColRed : (r.NetLevelPct >= 1.5 ? ColGreen : ColGray);
-            ImGui.TextColored(col, $" {r.Timestamp:dd.MM HH:mm} | {r.AreaName} (lvl {r.AreaLevel}) | {(int)dur.TotalMinutes}:{dur.Seconds:D2} | {r.NetLevelPct:+0.00;-0.00;0.00}%% ({r.NetPctPerHour:+0.0;-0.0;0.0}%%/h) | +{r.GrossXpGained / 1_000_000.0:F2}M | Deaths: {r.Deaths}");
+            ImGui.TextColored(col, Loc.T(
+                $" {r.Timestamp:dd.MM HH:mm} | {r.AreaName} (lvl {r.AreaLevel}) | {(int)dur.TotalMinutes}:{dur.Seconds:D2} | {r.NetLevelPct:+0.00;-0.00;0.00}%% ({r.NetPctPerHour:+0.0;-0.0;0.0}%%/h) | +{r.GrossXpGained / 1_000_000.0:F2}M | Deaths: {r.Deaths}",
+                $" {r.Timestamp:dd.MM HH:mm} | {r.AreaName} (ур. {r.AreaLevel}) | {(int)dur.TotalMinutes}:{dur.Seconds:D2} | {r.NetLevelPct:+0.00;-0.00;0.00}%% ({r.NetPctPerHour:+0.0;-0.0;0.0}%%/ч) | +{r.GrossXpGained / 1_000_000.0:F2}M | Смертей: {r.Deaths}"));
         }
         ImGui.EndChild();
     }
 
     private void RenderHistoryTab()
     {
-        ImGui.Checkbox("Deaths only (hide Near-Death)", ref _filterDeathsOnly);
+        ImGui.Checkbox(Loc.T("Deaths only (hide Near-Death)", "Только смерти (скрыть просадки)"), ref _filterDeathsOnly);
         ImGui.SameLine();
-        if (ImGui.SmallButton("Add Test Death"))
+        if (ImGui.SmallButton(Loc.T("Add Test Death", "Добавить тест")))
             AddTestDeathRecord();
         ImGui.SameLine();
-        if (ImGui.SmallButton("Reset Settings"))
+        if (ImGui.SmallButton(Loc.T("Reset Settings", "Сброс настроек")))
         {
             Settings.ApplyDefaults();
-            ShowToast("Settings reset to defaults!");
+            Loc.Refresh(Settings.Language.Value, GameController?.Area?.CurrentArea?.DisplayName);
+            ShowToast(Loc.T("Settings reset to defaults!", "Настройки сброшены по умолчанию!"));
         }
         ImGui.SameLine();
-        if (ImGui.SmallButton("Clear History"))
+        if (ImGui.SmallButton(Loc.T("Clear History", "Очистить историю")))
         {
             _history.Clear();
             _selectedIndex = -1;
@@ -2269,7 +2295,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         {
             var r = _history[i];
             if (_filterDeathsOnly && r.IsNearDeath) continue;
-            var label = $"{r.Timestamp:dd.MM HH:mm} | [{r.CategoryLabel}] | {r.LeagueMechanic} | {r.AreaName} (lvl {r.AreaLevel}) | -{r.LargestSingleHit} ({r.LargestHitPct:F0}%)##row{i}";
+            var label = $"{r.Timestamp:dd.MM HH:mm} | [{r.CategoryLabel}] | {r.LeagueMechanic} | {r.AreaName} ({Loc.T("lvl", "ур.")} {r.AreaLevel}) | -{r.LargestSingleHit} ({r.LargestHitPct:F0}%)##row{i}";
             if (ImGui.Selectable(label, i == _selectedIndex))
                 _selectedIndex = i;
         }
@@ -2277,7 +2303,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
     private void RenderStatsTab()
     {
-        ImGui.Checkbox($"Only {_activeCharName}", ref _statsActiveCharOnly);
+        ImGui.Checkbox(Loc.T($"Only {_activeCharName}", $"Только {_activeCharName}"), ref _statsActiveCharOnly);
         ImGui.SameLine();
 
         var scopedHistory = _statsActiveCharOnly
@@ -2288,12 +2314,14 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         var includeTests = deaths.Count == 0;
         if (includeTests) deaths = scopedHistory.Where(x => !x.IsNearDeath).ToList();
 
-        ImGui.Text($"| Deaths: {deaths.Count} (Near-Death: {scopedHistory.Count(x => x.IsNearDeath)}){(includeTests && deaths.Count > 0 ? " [test]" : "")}");
+        ImGui.Text(Loc.T(
+            $"| Deaths: {deaths.Count} (Near-Death: {scopedHistory.Count(x => x.IsNearDeath)}){(includeTests && deaths.Count > 0 ? " [test]" : "")}",
+            $"| Смертей: {deaths.Count} (Просадок: {scopedHistory.Count(x => x.IsNearDeath)}){(includeTests && deaths.Count > 0 ? " [тест]" : "")}"));
         ImGui.SameLine();
-        if (ImGui.SmallButton("Скопировать сводку за сессию"))
+        if (ImGui.SmallButton(Loc.T("Copy Session Summary", "Скопировать сводку за сессию")))
         {
             CopyToClipboardSafe(MapModCatalog.BuildSessionSummaryReport(_activeCharName, scopedHistory, _xpTracker));
-            ShowToast("Сводка за сессию скопирована!");
+            ShowToast(Loc.T("Session summary copied!", "Сводка за сессию скопирована!"));
         }
         if (GameController.ElapsedMs / 1000.0 < _toastUntil)
         {
@@ -2302,7 +2330,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         }
         if (deaths.Count == 0)
         {
-            ImGui.TextColored(ColGray, "Record 2-3 deaths to see which map mods & mechanics kill you most often.");
+            ImGui.TextColored(ColGray, Loc.T("Record 2-3 deaths to see which map mods & mechanics kill you most often.", "Запиши 2–3 смерти, чтобы увидеть, какие моды карт и механики убивают тебя чаще всего."));
             return;
         }
 
@@ -2338,40 +2366,46 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         if (!string.IsNullOrEmpty(regex))
         {
             ImGui.Separator();
-            ImGui.TextColored(ColGreen, $"AUTO DEATH-HISTORY REGEX ({regex.Length}/250 chars):");
+            ImGui.TextColored(ColGreen, Loc.T($"AUTO DEATH-HISTORY REGEX ({regex.Length}/250 chars):", $"АВТО-REGEX ПО ИСТОРИИ СМЕРТЕЙ ({regex.Length}/250 симв.):"));
             ImGui.SameLine();
-            if (ImGui.SmallButton("Copy Death Regex"))
+            if (ImGui.SmallButton(Loc.T("Copy Death Regex", "Копировать Death Regex")))
             {
                 CopyToClipboardSafe(regex);
-                ShowToast("Death regex copied!");
+                ShowToast(Loc.T("Death regex copied!", "Death Regex скопирован!"));
             }
             if (GameController.ElapsedMs / 1000.0 < _toastUntil)
             {
                 ImGui.SameLine();
-                ImGui.TextColored(ColGreen, _toastText);
+                ImGui.TextColored(ColGreen, Esc(_toastText));
             }
             ImGui.TextWrapped(regex);
         }
 
         ImGui.Separator();
-        ImGui.TextColored(ColRed, "TOP MAP MODS YOU DIE TO MOST OFTEN:");
+        ImGui.TextColored(ColRed, Loc.T("TOP MAP MODS YOU DIE TO MOST OFTEN:", "ТОП МОДОВ КАРТ ПО СМЕРТНОСТИ:"));
         foreach (var mg in modGroups.Take(12))
         {
             var pctOfDeaths = (float)mg.Count / deaths.Count * 100f;
-            var runInfo = mg.Runs > 0 ? $" | {mg.Count}/{mg.EffRuns} maps = {mg.Rate:F0}% lethal" : "";
-            ImGui.TextColored(RiskColor(mg.Risk), $" - {mg.Label}: {mg.Count} deaths ({pctOfDeaths:F0}% of deaths){runInfo}");
+            var runInfo = mg.Runs > 0
+                ? Loc.T($" | {mg.Count}/{mg.EffRuns} maps = {mg.Rate:F0}% lethal", $" | {mg.Count}/{mg.EffRuns} карт = {mg.Rate:F0}% смертн.")
+                : "";
+            ImGui.TextColored(RiskColor(mg.Risk), Loc.T(
+                $" - {mg.Label}: {mg.Count} deaths ({pctOfDeaths:F0}% of deaths){runInfo}",
+                $" - {mg.Label}: {mg.Count} смертей ({pctOfDeaths:F0}% всех смертей){runInfo}"));
         }
 
         ImGui.Spacing();
-        ImGui.TextColored(ColPurple, "DEADLIEST MECHANICS:");
+        ImGui.TextColored(ColPurple, Loc.T("DEADLIEST MECHANICS:", "САМЫЕ ОПАСНЫЕ МЕХАНИКИ:"));
         foreach (var grp in deaths.GroupBy(d => d.LeagueMechanic).OrderByDescending(g => g.Count()))
         {
             var cnt = grp.Count();
-            ImGui.Text($" - {grp.Key}: {cnt} deaths ({(float)cnt / deaths.Count * 100f:F0}%)");
+            ImGui.Text(Loc.T(
+                $" - {grp.Key}: {cnt} deaths ({(float)cnt / deaths.Count * 100f:F0}%)",
+                $" - {grp.Key}: {cnt} смертей ({(float)cnt / deaths.Count * 100f:F0}%)"));
         }
 
         ImGui.Spacing();
-        ImGui.TextColored(ColOrange, "TOP DEBUFFS AT DEATH:");
+        ImGui.TextColored(ColOrange, Loc.T("TOP DEBUFFS AT DEATH:", "ТОП ДЕБАФФОВ ПРИ СМЕРТИ:"));
         var debGroups = deaths
             .SelectMany(d => d.DebuffsAtDeath.Where(b => b.Risk >= ModRiskLevel.Medium))
             .GroupBy(b => b.DisplayName)
@@ -2383,7 +2417,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             ImGui.Text($" - {dg.Name}: {dg.Count} ({(float)dg.Count / deaths.Count * 100f:F0}%)");
 
         ImGui.Spacing();
-        ImGui.TextColored(ColCyan, "DEATH TYPES:");
+        ImGui.TextColored(ColCyan, Loc.T("DEATH TYPES:", "ТИПЫ СМЕРТЕЙ:"));
         foreach (var grp in deaths.GroupBy(d => d.CategoryLabel).OrderByDescending(g => g.Count()))
         {
             var cnt = grp.Count();
@@ -2394,12 +2428,14 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
     private void RenderCurrentMapTab()
     {
         var area = GameController.Area?.CurrentArea;
-        ImGui.Text($"Current area: {area?.DisplayName ?? area?.Name ?? "-"} (lvl {area?.RealLevel ?? 0})");
+        ImGui.Text(Loc.T(
+            $"Current area: {area?.DisplayName ?? area?.Name ?? "-"} (lvl {area?.RealLevel ?? 0})",
+            $"Текущая зона: {area?.DisplayName ?? area?.Name ?? "-"} (ур. {area?.RealLevel ?? 0})"));
         ImGui.Separator();
 
         if (_currentAltarMods.Count > 0)
         {
-            ImGui.TextColored(ColPurple, $"ALTAR / MID-MAP MODS ADDED AFTER ENTRY ({_currentAltarMods.Count}):");
+            ImGui.TextColored(ColPurple, Loc.T($"ALTAR / MID-MAP MODS ADDED AFTER ENTRY ({_currentAltarMods.Count}):", $"МОДЫ АЛТАРЕЙ, ДОБАВЛЕННЫЕ НА КАРТЕ ({_currentAltarMods.Count}):"));
             foreach (var a in _currentAltarMods)
                 ImGui.TextColored(RiskColor(a.Risk), $" - {a.Label}");
             ImGui.Separator();
@@ -2407,11 +2443,11 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
         if (_currentMapMods.Count == 0)
         {
-            ImGui.TextColored(ColGray, "No map mods (Town/Hideout or non-map area).");
+            ImGui.TextColored(ColGray, Loc.T("No map mods (Town/Hideout or non-map area).", "Модов карты нет (город, убежище или обычная локация)."));
             return;
         }
 
-        ImGui.TextColored(ColCyan, $"ALL MAP MODS ({_currentMapMods.Count}):");
+        ImGui.TextColored(ColCyan, Loc.T($"ALL MAP MODS ({_currentMapMods.Count}):", $"ВСЕ МОДЫ КАРТЫ ({_currentMapMods.Count}):"));
         foreach (var m in _currentMapMods)
         {
             _mapModDeathCounts.TryGetValue(m.StatKey, out var pastDeaths);
@@ -2420,7 +2456,9 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             int effRuns = Math.Max(runs, pastDeaths);
             float rate = effRuns > 0 ? (float)pastDeaths / effRuns * 100f : 0f;
             var suffix = pastDeaths > 0
-                ? (runs > 0 ? $"  [!] {pastDeaths}/{effRuns} maps = {rate:F0}% lethal" : $"  [!] died on this mod: {pastDeaths}x")
+                ? (runs > 0
+                    ? Loc.T($"  [!] {pastDeaths}/{effRuns} maps = {rate:F0}% lethal", $"  [!] {pastDeaths}/{effRuns} карт = {rate:F0}% смертн.")
+                    : Loc.T($"  [!] died on this mod: {pastDeaths}x", $"  [!] смертей на этом моде: {pastDeaths}"))
                 : "";
             bool highRisk = pastDeaths >= Settings.MapRiskMinDeaths.Value &&
                             (_mapProfile.AutoBanMinDeathRatePct <= 0 || runs == 0 || rate >= _mapProfile.AutoBanMinDeathRatePct);

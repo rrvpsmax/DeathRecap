@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Windows.Forms;
 using ExileCore.Shared.Attributes;
 using ExileCore.Shared.Interfaces;
@@ -8,6 +9,13 @@ namespace DeathRecap;
 public class DeathRecapSettings : ISettings
 {
     public ToggleNode Enable { get; set; } = new ToggleNode(true);
+
+    [Menu("Language / Язык", "Auto (matches Path of Exile language), Russian, or English")]
+    public ListNode Language { get; set; } = new ListNode
+    {
+        Values = new List<string> { "Auto", "Russian", "English" },
+        Value = "Auto"
+    };
 
     [Menu("Auto-open recap on death", "Automatically open compact recap window right after death")]
     public ToggleNode AutoOpenOnDeath { get; set; } = new ToggleNode(true);
@@ -96,6 +104,7 @@ public class DeathRecapSettings : ISettings
     public void ApplyDefaults()
     {
         Enable.Value = true;
+        Language.Value = "Auto";
         AutoOpenOnDeath.Value = true;
         RecordNearDeaths.Value = true;
         NearDeathThresholdPct.Value = 25;
