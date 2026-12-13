@@ -42,6 +42,16 @@ public class CharacterMapProfile
     public bool Require20Quality { get; set; } = true;
     public bool SuggestVaalOnSafe { get; set; } = false;
     public bool AutoBanFromDeaths { get; set; } = true;
+    public int AutoBanMinDeathRatePct { get; set; } = 30;
+    public Dictionary<string, int> ModMapRuns { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+}
+
+public readonly struct RuleMortalityInfo
+{
+    public int Deaths { get; init; }
+    public int Runs { get; init; }
+    public float DeathRatePct { get; init; }
+    public bool IsAutoBanned { get; init; }
 }
 
 public class MapEvaluationResult
@@ -109,7 +119,7 @@ public static class MapCrafter
         new() { Id = "monster_dmg", Name = "Increased Monster Damage", Risk = ModRiskLevel.High,
             ItemTextMatchers = new[] { "increased monster damage" }, StatKeyMatchers = new[] { "monster_damage" }, RegexToken = "ster dam" },
         new() { Id = "turbo", Name = "Turbo Speed (Atk/Cast/Move)", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "increased monster movement speed" }, StatKeyMatchers = new[] { "monster_speed" }, RegexToken = "er mov" },
+            ItemTextMatchers = new[] { "increased monster movement speed" }, StatKeyMatchers = new[] { "monster_speed", "monster_attack_speed", "monster_cast_speed" }, RegexToken = "er mov" },
         new() { Id = "projectiles", Name = "Additional Projectiles", Risk = ModRiskLevel.High,
             ItemTextMatchers = new[] { "additional projectiles" }, StatKeyMatchers = new[] { "additional_projectiles" }, RegexToken = "projectil" },
         new() { Id = "poison_on_hit", Name = "Monsters Poison on Hit", Risk = ModRiskLevel.High,
@@ -122,6 +132,24 @@ public static class MapCrafter
             ItemTextMatchers = new[] { "reduced flask charges" }, StatKeyMatchers = new[] { "reduced_flask_charges" }, RegexToken = "flask ch" },
         new() { Id = "wither", Name = "Monsters Inflict Wither", Risk = ModRiskLevel.High,
             ItemTextMatchers = new[] { "withered on hit" }, StatKeyMatchers = new[] { "wither" }, RegexToken = "wither" },
+        new() { Id = "enfeeble", Name = "Curse: Enfeeble", Risk = ModRiskLevel.Medium,
+            ItemTextMatchers = new[] { "enfeeble" }, StatKeyMatchers = new[] { "curse_with_enfeeble" }, RegexToken = "enfeeb" },
+        new() { Id = "temp_chains", Name = "Curse: Temporal Chains", Risk = ModRiskLevel.Medium,
+            ItemTextMatchers = new[] { "temporal chains" }, StatKeyMatchers = new[] { "curse_with_temporal_chains" }, RegexToken = "temporal" },
+        new() { Id = "monster_aoe", Name = "Increased Monster AoE", Risk = ModRiskLevel.Medium,
+            ItemTextMatchers = new[] { "increased area of effect" }, StatKeyMatchers = new[] { "area_of_effect" }, RegexToken = "area of" },
+        new() { Id = "bleed_on_hit", Name = "Monsters Bleed on Hit", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "bleeding on hit" }, StatKeyMatchers = new[] { "bleed_on_hit" }, RegexToken = "bleed on" },
+        new() { Id = "impale", Name = "Monsters Impale on Hit", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "impale" }, StatKeyMatchers = new[] { "impale" }, RegexToken = "impale" },
+        new() { Id = "burning_ground", Name = "Burning Ground", Risk = ModRiskLevel.Medium,
+            ItemTextMatchers = new[] { "burning ground" }, StatKeyMatchers = new[] { "burning_ground" }, RegexToken = "burning g" },
+        new() { Id = "chilled_ground", Name = "Chilled Ground", Risk = ModRiskLevel.Medium,
+            ItemTextMatchers = new[] { "chilled ground" }, StatKeyMatchers = new[] { "chilled_ground" }, RegexToken = "chilled g" },
+        new() { Id = "less_suppress", Name = "Reduced Spell Suppression", Risk = ModRiskLevel.Medium,
+            ItemTextMatchers = new[] { "suppress spell damage" }, StatKeyMatchers = new[] { "reduced_chance_to_suppress" }, RegexToken = "suppres" },
+        new() { Id = "exposure", Name = "Monsters Inflict Exposure", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "exposure" }, StatKeyMatchers = new[] { "exposure" }, RegexToken = "expos" },
     };
 
     public static bool IsMapEntity(Entity entity)
@@ -152,8 +180,8 @@ public static class MapCrafter
         int added = 0;
         foreach (var rule in Rules)
         {
-            var deaths = CountRuleDeaths(rule, mapModDeathCounts);
-            if (deaths >= minDeaths && profile.BannedRuleIds.Add(rule.Id))
+            var m = EvaluateRuleMortality(rule, profile, mapModDeathCounts, minDeaths, ignoreAutoBanToggle: true);
+            if (m.IsAutoBanned && profile.BannedRuleIds.Add(rule.Id))
                 added++;
         }
         return added;
@@ -161,14 +189,60 @@ public static class MapCrafter
 
     public static int CountRuleDeaths(MapSafetyRule rule, Dictionary<string, int> mapModDeathCounts)
     {
-        int total = 0;
+        if (mapModDeathCounts == null || mapModDeathCounts.Count == 0) return 0;
+        int maxCount = 0;
         foreach (var kv in mapModDeathCounts)
         {
             var low = kv.Key.ToLowerInvariant();
             if (rule.StatKeyMatchers.Any(m => low.Contains(m)))
-                total += kv.Value;
+                maxCount = Math.Max(maxCount, kv.Value);
         }
-        return total;
+        return maxCount;
+    }
+
+    public static int CountRuleRuns(MapSafetyRule rule, Dictionary<string, int> modMapRuns)
+    {
+        if (modMapRuns == null || modMapRuns.Count == 0) return 0;
+        int maxCount = 0;
+        foreach (var kv in modMapRuns)
+        {
+            var low = kv.Key.ToLowerInvariant();
+            if (rule.StatKeyMatchers.Any(m => low.Contains(m)))
+                maxCount = Math.Max(maxCount, kv.Value);
+        }
+        return maxCount;
+    }
+
+    public static RuleMortalityInfo EvaluateRuleMortality(
+        MapSafetyRule rule,
+        CharacterMapProfile profile,
+        Dictionary<string, int> mapModDeathCounts,
+        int minDeathsForAutoBan,
+        bool ignoreAutoBanToggle = false)
+    {
+        int deaths = CountRuleDeaths(rule, mapModDeathCounts);
+        int runs = CountRuleRuns(rule, profile?.ModMapRuns);
+        int effectiveRuns = Math.Max(runs, deaths);
+        float ratePct = effectiveRuns > 0 ? (float)deaths / effectiveRuns * 100f : 0f;
+        int minRate = profile?.AutoBanMinDeathRatePct ?? 30;
+        bool toggleOk = ignoreAutoBanToggle || (profile?.AutoBanFromDeaths ?? false);
+        bool autoBanned = toggleOk && deaths >= minDeathsForAutoBan && (minRate <= 0 || ratePct >= minRate);
+
+        return new RuleMortalityInfo
+        {
+            Deaths = deaths,
+            Runs = runs,
+            DeathRatePct = ratePct,
+            IsAutoBanned = autoBanned
+        };
+    }
+
+    public static string FormatMortalityTag(RuleMortalityInfo m)
+    {
+        if (m.Deaths <= 0) return "";
+        if (m.Runs > 0)
+            return $" ({m.Deaths}/{Math.Max(m.Runs, m.Deaths)} = {m.DeathRatePct:F0}%)";
+        return $" (died {m.Deaths}x)";
     }
 
     public static MapEvaluationResult EvaluateMapItem(Entity mapEntity, CharacterMapProfile profile, Dictionary<string, int> mapModDeathCounts, int minDeathsForAutoBan)
@@ -262,21 +336,22 @@ public static class MapCrafter
                     if (!rule.ItemTextMatchers.All(tok => low.Contains(tok))) continue;
 
                     matchedRules.Add(rule.Id);
-                    var pastDeaths = CountRuleDeaths(rule, mapModDeathCounts);
+                    var mortality = EvaluateRuleMortality(rule, profile, mapModDeathCounts, minDeathsForAutoBan);
                     bool isManuallyBanned = profile.BannedRuleIds.Contains(rule.Id);
-                    bool isAutoBanned = profile.AutoBanFromDeaths && pastDeaths >= minDeathsForAutoBan;
+                    bool isAutoBanned = mortality.IsAutoBanned;
 
                     if (rule.Risk >= ModRiskLevel.High)
                         res.HighRiskModCount++;
 
                     if (isManuallyBanned || isAutoBanned)
                     {
-                        var tag = pastDeaths > 0 ? $" (died {pastDeaths}x)" : "";
-                        res.BannedReasons.Add($"{rule.Name}{tag}");
+                        var tag = FormatMortalityTag(mortality);
+                        var autoTag = (!isManuallyBanned && isAutoBanned) ? " [AUTO]" : "";
+                        res.BannedReasons.Add($"{rule.Name}{tag}{autoTag}");
                     }
-                    else if (pastDeaths > 0 || rule.Risk >= ModRiskLevel.High)
+                    else if (mortality.Deaths > 0 || rule.Risk >= ModRiskLevel.High)
                     {
-                        var tag = pastDeaths > 0 ? $" (died {pastDeaths}x)" : "";
+                        var tag = FormatMortalityTag(mortality);
                         res.WarningReasons.Add($"{rule.Name}{tag}");
                     }
                 }
@@ -352,14 +427,21 @@ public static class MapCrafter
         return res;
     }
 
-    public static string BuildCraftRegex(CharacterMapProfile profile, int maxLen = 250)
+    public static string BuildCraftRegex(
+        CharacterMapProfile profile,
+        Dictionary<string, int> mapModDeathCounts = null,
+        int minDeathsForAutoBan = 2,
+        int maxLen = 250)
     {
         var tokens = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var r in Rules)
         {
-            if (!profile.BannedRuleIds.Contains(r.Id)) continue;
+            bool isBanned = profile.BannedRuleIds.Contains(r.Id);
+            if (!isBanned && mapModDeathCounts != null)
+                isBanned = EvaluateRuleMortality(r, profile, mapModDeathCounts, minDeathsForAutoBan).IsAutoBanned;
+            if (!isBanned) continue;
             if (string.IsNullOrWhiteSpace(r.RegexToken)) continue;
             if (seen.Add(r.RegexToken))
                 tokens.Add(r.RegexToken);

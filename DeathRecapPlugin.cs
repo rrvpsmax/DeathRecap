@@ -29,6 +29,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
     private Dictionary<string, int> _baselineMapStats = new(StringComparer.OrdinalIgnoreCase);
     private bool _baselineCaptured;
+    private uint _lastRecordedRunsAreaHash;
     private List<MapModEntry> _currentMapMods = new();
     private List<MapModEntry> _currentAltarMods = new();
     private Dictionary<string, int> _mapModDeathCounts = new(StringComparer.OrdinalIgnoreCase);
@@ -80,6 +81,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
     private bool _showWindow;
     private int _selectedIndex = -1;
     private bool _filterDeathsOnly;
+    private bool _statsActiveCharOnly = true;
     private string _toastText = "";
     private double _toastUntil;
     private string _historyPath = "";
@@ -400,6 +402,9 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
                 {
                     _mapProfile = loaded;
                     _mapProfile.CharacterName = _activeCharName;
+                    _mapProfile.BannedRuleIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                    _mapProfile.ModMapRuns ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    RebuildModDeathStats();
                     return;
                 }
             }
@@ -411,6 +416,7 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             _lastBuildScan = BuildAnalyzer.AnalyzeAndConfigure(GameController, _mapProfile, strictXpMode: false);
         else
             MapCrafter.ApplyPresetGuardianBlock(_mapProfile);
+        RebuildModDeathStats();
         SaveCharacterMapProfile();
     }
 
@@ -899,10 +905,12 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
                 cleanStats[keyStr] = kv.Value;
             }
 
+            bool justCapturedBaseline = false;
             if (!_baselineCaptured && cleanStats.Count > 0)
             {
                 _baselineMapStats = new Dictionary<string, int>(cleanStats, StringComparer.OrdinalIgnoreCase);
                 _baselineCaptured = true;
+                justCapturedBaseline = true;
             }
 
             var mapMods = new List<MapModEntry>();
@@ -932,6 +940,39 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
             _currentMapMods = mapMods.OrderByDescending(m => m.Risk).ThenBy(m => m.Label).ToList();
             _currentAltarMods = altarMods.OrderByDescending(m => m.Risk).ThenBy(m => m.Label).ToList();
+
+            if (justCapturedBaseline)
+                RecordMapModRuns(_currentMapMods);
+        }
+        catch { /* safe ignore */ }
+    }
+
+    private void RecordMapModRuns(List<MapModEntry> mapMods)
+    {
+        try
+        {
+            var area = GameController.Area?.CurrentArea;
+            if (area == null || area.IsTown || area.IsHideout || area.IsPeaceful) return;
+
+            var areaHash = GameController.IngameState?.Data?.CurrentAreaHash ?? 0;
+            if (areaHash == 0 || areaHash == _lastRecordedRunsAreaHash) return;
+
+            var keys = mapMods
+                .Where(m => !m.IsAltarOrMidMap && m.Risk >= ModRiskLevel.Medium && !string.IsNullOrWhiteSpace(m.StatKey))
+                .Select(m => m.StatKey)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            _lastRecordedRunsAreaHash = areaHash;
+            if (keys.Count == 0) return;
+
+            _mapProfile.ModMapRuns ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var key in keys)
+            {
+                _mapProfile.ModMapRuns.TryGetValue(key, out var runs);
+                _mapProfile.ModMapRuns[key] = runs + 1;
+            }
+            SaveCharacterMapProfile();
         }
         catch { /* safe ignore */ }
     }
@@ -1470,13 +1511,26 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         PersistHistory();
     }
 
+    private bool MatchesActiveCharacter(string recordCharName)
+    {
+        if (string.IsNullOrWhiteSpace(_activeCharName) ||
+            string.Equals(_activeCharName, "Default", StringComparison.OrdinalIgnoreCase))
+            return true;
+        if (string.IsNullOrWhiteSpace(recordCharName) ||
+            string.Equals(recordCharName, "Default", StringComparison.OrdinalIgnoreCase))
+            return false;
+        return string.Equals(recordCharName, _activeCharName, StringComparison.OrdinalIgnoreCase);
+    }
+
     private void RebuildModDeathStats()
     {
         _mapModDeathCounts.Clear();
-        foreach (var r in _history.Where(x => !x.IsNearDeath && !x.IsTestRecord))
+        foreach (var r in _history.Where(x => !x.IsNearDeath && !x.IsTestRecord && MatchesActiveCharacter(x.CharacterName)))
         {
+            var seenKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var m in r.MapMods.Where(x => x.Risk >= ModRiskLevel.Medium))
             {
+                if (!seenKeys.Add(m.StatKey)) continue;
                 _mapModDeathCounts.TryGetValue(m.StatKey, out var c);
                 _mapModDeathCounts[m.StatKey] = c + 1;
             }
@@ -1581,10 +1635,19 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         if (_currentMapMods.Count == 0 && _currentAltarMods.Count == 0) return;
 
         var minDeaths = Settings.MapRiskMinDeaths.Value;
-        var risky = _currentMapMods
-            .Where(m => m.Risk >= ModRiskLevel.High && _mapModDeathCounts.TryGetValue(m.StatKey, out var c) && c >= minDeaths)
-            .Select(m => $"{m.Label} ({_mapModDeathCounts[m.StatKey]} deaths)")
-            .ToList();
+        var minRate = _mapProfile.AutoBanMinDeathRatePct;
+        var risky = new List<string>();
+        foreach (var m in _currentMapMods.Where(x => x.Risk >= ModRiskLevel.High))
+        {
+            if (!_mapModDeathCounts.TryGetValue(m.StatKey, out var deaths) || deaths < minDeaths) continue;
+            int runs = 0;
+            _mapProfile.ModMapRuns?.TryGetValue(m.StatKey, out runs);
+            int effRuns = Math.Max(runs, deaths);
+            float rate = effRuns > 0 ? (float)deaths / effRuns * 100f : 0f;
+            if (minRate > 0 && rate < minRate) continue;
+            var detail = runs > 0 ? $"{deaths}/{effRuns} = {rate:F0}%" : $"{deaths} deaths";
+            risky.Add($"{m.Label} ({detail})");
+        }
 
         var badAltars = _currentAltarMods
             .Where(a => a.Risk >= ModRiskLevel.High)
@@ -1885,6 +1948,14 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             SaveCharacterMapProfile();
         }
         ImGui.SameLine();
+        int minDeathRate = _mapProfile.AutoBanMinDeathRatePct;
+        ImGui.SetNextItemWidth(115);
+        if (ImGui.SliderInt("Min Death %", ref minDeathRate, 0, 100))
+        {
+            _mapProfile.AutoBanMinDeathRatePct = minDeathRate;
+            SaveCharacterMapProfile();
+        }
+        ImGui.SameLine();
         bool reqQual = _mapProfile.Require20Quality;
         if (ImGui.Checkbox("Chisel to 20% hint", ref reqQual))
         {
@@ -1899,8 +1970,8 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             SaveCharacterMapProfile();
         }
 
-        // Live generated Crafting Regex
-        var craftRegex = MapCrafter.BuildCraftRegex(_mapProfile);
+        // Live generated Crafting Regex (includes both manual and auto-banned rules)
+        var craftRegex = MapCrafter.BuildCraftRegex(_mapProfile, _mapModDeathCounts, Settings.MapRiskMinDeaths.Value);
         ImGui.Separator();
         ImGui.TextColored(ColGreen, $"CRAFTING REGEX ({craftRegex.Length}/250 chars) — paste into Stash search:");
         ImGui.SameLine();
@@ -1920,19 +1991,21 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             ImGui.TextColored(ColGray, "Select mods below to generate regex.");
 
         ImGui.Separator();
-        ImGui.TextColored(ColYellow, "BANNED MAP MODS (checked = Red X in Stash/Inventory + excluded in Regex):");
+        ImGui.TextColored(ColYellow, $"BANNED MAP MODS ({MapCrafter.Rules.Length} rules — checked or [AUTO] = Red X + excluded in Regex):");
 
-        // Two-column checklist of all 27 map rules
+        // Two-column checklist of all map rules
         ImGui.BeginChild("##MapRulesScroll", new Vector2(0, 0));
         ImGui.Columns(2, "##MapRulesCols", false);
         for (int i = 0; i < MapCrafter.Rules.Length; i++)
         {
             var rule = MapCrafter.Rules[i];
             bool banned = _mapProfile.BannedRuleIds.Contains(rule.Id);
-            int deaths = MapCrafter.CountRuleDeaths(rule, _mapModDeathCounts);
-            var label = deaths > 0 ? $"{rule.Name} [died {deaths}x]##{rule.Id}" : $"{rule.Name}##{rule.Id}";
+            var mortality = MapCrafter.EvaluateRuleMortality(rule, _mapProfile, _mapModDeathCounts, Settings.MapRiskMinDeaths.Value);
+            var statTag = MapCrafter.FormatMortalityTag(mortality);
+            var autoTag = (!banned && mortality.IsAutoBanned) ? " [AUTO]" : "";
+            var label = $"{rule.Name}{statTag}{autoTag}##{rule.Id}";
 
-            ImGui.PushStyleColor(ImGuiCol.Text, banned ? ColRed : RiskColor(rule.Risk));
+            ImGui.PushStyleColor(ImGuiCol.Text, (banned || mortality.IsAutoBanned) ? ColRed : RiskColor(rule.Risk));
             if (ImGui.Checkbox(label, ref banned))
             {
                 if (banned) _mapProfile.BannedRuleIds.Add(rule.Id);
@@ -2204,15 +2277,22 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
     private void RenderStatsTab()
     {
-        var deaths = _history.Where(x => !x.IsNearDeath && !x.IsTestRecord).ToList();
-        var includeTests = deaths.Count == 0;
-        if (includeTests) deaths = _history.Where(x => !x.IsNearDeath).ToList();
+        ImGui.Checkbox($"Only {_activeCharName}", ref _statsActiveCharOnly);
+        ImGui.SameLine();
 
-        ImGui.Text($"Total deaths: {deaths.Count} (plus {_history.Count(x => x.IsNearDeath)} Near-Death events){(includeTests && deaths.Count > 0 ? " [showing test records]" : "")}");
+        var scopedHistory = _statsActiveCharOnly
+            ? _history.Where(x => MatchesActiveCharacter(x.CharacterName)).ToList()
+            : _history;
+
+        var deaths = scopedHistory.Where(x => !x.IsNearDeath && !x.IsTestRecord).ToList();
+        var includeTests = deaths.Count == 0;
+        if (includeTests) deaths = scopedHistory.Where(x => !x.IsNearDeath).ToList();
+
+        ImGui.Text($"| Deaths: {deaths.Count} (Near-Death: {scopedHistory.Count(x => x.IsNearDeath)}){(includeTests && deaths.Count > 0 ? " [test]" : "")}");
         ImGui.SameLine();
         if (ImGui.SmallButton("Скопировать сводку за сессию"))
         {
-            CopyToClipboardSafe(MapModCatalog.BuildSessionSummaryReport(_activeCharName, _history, _xpTracker));
+            CopyToClipboardSafe(MapModCatalog.BuildSessionSummaryReport(_activeCharName, scopedHistory, _xpTracker));
             ShowToast("Сводка за сессию скопирована!");
         }
         if (GameController.ElapsedMs / 1000.0 < _toastUntil)
@@ -2227,14 +2307,34 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         }
 
         var modGroups = deaths
-            .SelectMany(d => d.MapMods.Where(m => m.Risk >= ModRiskLevel.Medium))
-            .GroupBy(m => m.StatKey)
-            .Select(g => new { Key = g.Key, Sample = g.First(), Label = g.First().Label.Split(':')[0], Count = g.Count(), Risk = g.First().Risk })
-            .OrderByDescending(x => x.Count)
+            .SelectMany(d => d.MapMods.Where(m => m.Risk >= ModRiskLevel.Medium).GroupBy(m => m.StatKey, StringComparer.OrdinalIgnoreCase).Select(g => g.First()))
+            .GroupBy(m => m.StatKey, StringComparer.OrdinalIgnoreCase)
+            .Select(g =>
+            {
+                var key = g.Key;
+                var cnt = g.Count();
+                int runs = 0;
+                if (_statsActiveCharOnly && _mapProfile.ModMapRuns != null)
+                    _mapProfile.ModMapRuns.TryGetValue(key, out runs);
+                int effRuns = Math.Max(runs, cnt);
+                float rate = effRuns > 0 ? (float)cnt / effRuns * 100f : 0f;
+                return new { Key = key, Sample = g.First(), Label = g.First().Label.Split(':')[0], Count = cnt, Runs = runs, EffRuns = effRuns, Rate = rate, Risk = g.First().Risk };
+            })
+            .OrderByDescending(x => x.Runs > 0 ? x.Rate : 0f)
+            .ThenByDescending(x => x.Count)
             .ThenByDescending(x => x.Risk)
             .ToList();
 
-        var regex = MapModCatalog.BuildMapRerollRegex(modGroups.Select(x => x.Sample));
+        var minDeaths = Settings.MapRiskMinDeaths.Value;
+        var minRate = _mapProfile.AutoBanMinDeathRatePct;
+        var deadlyForRegex = modGroups
+            .Where(x => x.Count >= minDeaths && (minRate <= 0 || x.Runs == 0 || x.Rate >= minRate))
+            .Select(x => x.Sample)
+            .ToList();
+        if (deadlyForRegex.Count == 0)
+            deadlyForRegex = modGroups.Select(x => x.Sample).ToList();
+
+        var regex = MapModCatalog.BuildMapRerollRegex(deadlyForRegex);
         if (!string.IsNullOrEmpty(regex))
         {
             ImGui.Separator();
@@ -2257,8 +2357,9 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         ImGui.TextColored(ColRed, "TOP MAP MODS YOU DIE TO MOST OFTEN:");
         foreach (var mg in modGroups.Take(12))
         {
-            var pct = (float)mg.Count / deaths.Count * 100f;
-            ImGui.TextColored(RiskColor(mg.Risk), $" - {mg.Label}: {mg.Count} deaths ({pct:F0}%)");
+            var pctOfDeaths = (float)mg.Count / deaths.Count * 100f;
+            var runInfo = mg.Runs > 0 ? $" | {mg.Count}/{mg.EffRuns} maps = {mg.Rate:F0}% lethal" : "";
+            ImGui.TextColored(RiskColor(mg.Risk), $" - {mg.Label}: {mg.Count} deaths ({pctOfDeaths:F0}% of deaths){runInfo}");
         }
 
         ImGui.Spacing();
@@ -2314,8 +2415,16 @@ public class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         foreach (var m in _currentMapMods)
         {
             _mapModDeathCounts.TryGetValue(m.StatKey, out var pastDeaths);
-            var suffix = pastDeaths > 0 ? $"  [!] died on this mod: {pastDeaths}x" : "";
-            ImGui.TextColored(pastDeaths >= Settings.MapRiskMinDeaths.Value ? ColRed : RiskColor(m.Risk), $" - {m.Label}{suffix}");
+            int runs = 0;
+            _mapProfile.ModMapRuns?.TryGetValue(m.StatKey, out runs);
+            int effRuns = Math.Max(runs, pastDeaths);
+            float rate = effRuns > 0 ? (float)pastDeaths / effRuns * 100f : 0f;
+            var suffix = pastDeaths > 0
+                ? (runs > 0 ? $"  [!] {pastDeaths}/{effRuns} maps = {rate:F0}% lethal" : $"  [!] died on this mod: {pastDeaths}x")
+                : "";
+            bool highRisk = pastDeaths >= Settings.MapRiskMinDeaths.Value &&
+                            (_mapProfile.AutoBanMinDeathRatePct <= 0 || runs == 0 || rate >= _mapProfile.AutoBanMinDeathRatePct);
+            ImGui.TextColored(highRisk ? ColRed : RiskColor(m.Risk), $" - {m.Label}{suffix}");
         }
     }
 
