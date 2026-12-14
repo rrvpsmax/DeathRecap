@@ -331,20 +331,23 @@ public static class SacredFloraHelper
             : GetDefaultJackpotIds();
 
         var lowText = (labelText ?? "").ToLowerInvariant();
-        var normMods = (internalMods ?? Enumerable.Empty<string>())
-            .Where(s => !string.IsNullOrWhiteSpace(s))
-            .Select(MapModCatalog.NormalizeStatKey)
-            .ToList();
 
         foreach (var rule in Rules)
         {
             bool matched = false;
 
-            // Special compound check for Russian wisps on fauna to avoid colliding with wisp release
+            // Strict phrase matching against official PoEDB Russian & English Wild_Roots mod lines
+            // (Avoids false positives from generic internal mod tokens like "Unique" or "WildwoodWisp")
             if (rule.Id == "wisps_fauna")
             {
-                if (lowText.Contains("additional wildwood wisps") ||
+                if ((lowText.Contains("affected by") && lowText.Contains("additional wildwood wisps")) ||
                     (lowText.Contains("действует дополнительно") && lowText.Contains("огоньков")))
+                    matched = true;
+            }
+            else if (rule.Id == "duplicated")
+            {
+                if (lowText.Contains("items dropped by sacred fauna are duplicated") ||
+                    lowText.Contains("предметы дублируются"))
                     matched = true;
             }
             else
@@ -352,18 +355,6 @@ public static class SacredFloraHelper
                 if (rule.MatchersEn.Any(m => lowText.Contains(m)) ||
                     rule.MatchersRu.Any(m => lowText.Contains(m)))
                     matched = true;
-            }
-
-            if (!matched && normMods.Count > 0 && rule.InternalTokens.Length > 0)
-            {
-                foreach (var mod in normMods)
-                {
-                    if (rule.InternalTokens.Any(tok => mod.Contains(MapModCatalog.NormalizeStatKey(tok))))
-                    {
-                        matched = true;
-                        break;
-                    }
-                }
             }
 
             if (!matched) continue;
