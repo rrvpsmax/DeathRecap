@@ -30,6 +30,8 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
     // Sacred Flora (Harvest 3.30) overlay state (prevents sound spam per entity/roll)
     private readonly Dictionary<uint, string> _lastFloraSignatures = new();
     private bool _crafterFloraTab;
+    private double _areaEnteredAtSec;
+    private double _lastAutoPanicSec = -999;
     private string _activeCharName = "Default";
     private CharacterMapProfile _mapProfile = new();
     private BuildAnalysisReport _lastBuildScan;
@@ -153,6 +155,7 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         _currentMapMods.Clear();
         _currentAltarMods.Clear();
         _lastFloraSignatures.Clear();
+        _areaEnteredAtSec = GameController.ElapsedMs / 1000.0;
 
         if (Settings.EnableDeathRecapModule.Value || Settings.EnableMapCrafterModule.Value || Settings.EnableCombatAlertsModule.Value)
             EnsureCharacterProfileLoaded();
@@ -250,6 +253,10 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         if (life == null || life.MaxHP <= 0) return null;
 
         var isDead = player.IsDead || life.CurHP <= 0;
+
+        // Opt-in Auto-Panic Key (e.g. F9 logout) — runs at full frame rate before heavy scans
+        if (!isDead && Settings.EnableAutoPanicKey.Value)
+            CheckAutoPanicKey(life, nowSecGlobal);
 
         // Poll Map & Altar stats every 2.5s (only if Recap or Map Risk Banner enabled)
         if ((modRecap || (modAlerts && Settings.ShowMapRiskBanner.Value)) && nowSecGlobal - _lastMapPollTime >= 2.5)

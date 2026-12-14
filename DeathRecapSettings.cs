@@ -133,6 +133,21 @@ public class DeathRecapSettings : ISettings
     [Menu("TTS speech speed", "Windows TTS speech rate (-3 slow .. +6 fast, default +2)")]
     public RangeNode<int> TtsSpeechRate { get; set; } = new RangeNode<int>(2, -3, 6);
 
+    [Menu("[OPT-IN] Auto-Panic Key (e.g. F9 Logout)", "OFF by default. Automatically presses chosen key (e.g. Awakened PoE Trade F9 logout) when HP or HP+ES drops below threshold in combat")]
+    public ToggleNode EnableAutoPanicKey { get; set; } = new ToggleNode(false);
+
+    [Menu("Auto-Panic: Key to press", "Key sent when triggered (default F9)")]
+    public HotkeyNodeV2 AutoPanicHotkey { get; set; } = new HotkeyNodeV2(Keys.F9);
+
+    [Menu("Auto-Panic: Trigger below HP % (0 = off)", "Press key when current Life drops below this % of Max Life")]
+    public RangeNode<int> AutoPanicHpPct { get; set; } = new RangeNode<int>(40, 0, 95);
+
+    [Menu("Auto-Panic: Trigger below HP+ES Pool % (0 = off)", "Press key when combined (Life + ES) drops below this % of total pool")]
+    public RangeNode<int> AutoPanicPoolPct { get; set; } = new RangeNode<int>(35, 0, 95);
+
+    [Menu("Auto-Panic: Cooldown (sec)", "Minimum seconds between automatic key presses (prevents spam)")]
+    public RangeNode<int> AutoPanicCooldownSec { get; set; } = new RangeNode<int>(5, 1, 30);
+
     // ==================== 4. MAP CRAFTER ====================
     [Menu("Highlight maps in Inventory & Stash", "Draw Gold/Green/Orange/Red borders on maps while crafting")]
     public ToggleNode HighlightMapsInStashAndInv { get; set; } = new ToggleNode(true);
@@ -279,6 +294,11 @@ public class DeathRecapSettings : ISettings
         CraftStopSound.Value = true;
         AudioVolume.Value = 85;
         TtsSpeechRate.Value = 2;
+
+        EnableAutoPanicKey.Value = false;
+        AutoPanicHpPct.Value = 40;
+        AutoPanicPoolPct.Value = 35;
+        AutoPanicCooldownSec.Value = 5;
 
         HighlightMapsInStashAndInv.Value = true;
         ShowHoveredMapTooltip.Value = true;

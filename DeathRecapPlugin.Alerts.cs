@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Threading.Tasks;
+using System.Windows.Forms;
 using ExileCore.PoEMemory.Components;
 using ExileCore.Shared.Enums;
 using ImGuiNET;
@@ -26,6 +29,68 @@ public partial class DeathRecapPlugin
         ("ShaperBeam", "SHAPER BEAM", AudioAlertKind.Bomb),
         ("StormCall", "STORM CALL", AudioAlertKind.Bomb),
     };
+
+    [DllImport("user32.dll")]
+    private static extern void keybd_event(byte bVk, byte bScan, uint dwFlags, UIntPtr dwExtraInfo);
+
+    [DllImport("user32.dll")]
+    private static extern uint MapVirtualKey(uint uCode, uint uMapType);
+
+    private const uint KEYEVENTF_KEYUP = 0x0002;
+
+    private void CheckAutoPanicKey(Life life, double nowSec)
+    {
+        try
+        {
+            if (life == null || life.CurHP <= 0 || life.MaxHP <= 100) return;
+
+            // 2.5s grace period after entering a map/portal so loading flickers never trigger logout
+            if (nowSec - _areaEnteredAtSec < 2.5) return;
+
+            int cd = Math.Max(1, Settings.AutoPanicCooldownSec.Value);
+            if (nowSec - _lastAutoPanicSec < cd) return;
+
+            // Only trigger when the PoE game window is actually active
+            if (!GameController.Window.IsForeground()) return;
+
+            int hpThr = Settings.AutoPanicHpPct.Value;
+            int poolThr = Settings.AutoPanicPoolPct.Value;
+            if (hpThr <= 0 && poolThr <= 0) return;
+
+            float hpPct = life.CurHP * 100f / Math.Max(1, life.MaxHP);
+            int maxPool = Math.Max(1, life.MaxHP + Math.Max(0, life.MaxES));
+            int curPool = Math.Max(0, life.CurHP) + Math.Max(0, life.CurES);
+            float poolPct = curPool * 100f / maxPool;
+
+            bool hitHp = hpThr > 0 && hpPct < hpThr;
+            bool hitPool = poolThr > 0 && poolPct < poolThr;
+            if (!hitHp && !hitPool) return;
+
+            var key = Settings.AutoPanicHotkey.Value.Key;
+            if (key == Keys.None) return;
+
+            _lastAutoPanicSec = nowSec;
+            byte vk = (byte)((int)key & 0xFF);
+            byte scan = (byte)MapVirtualKey(vk, 0);
+
+            // Send via WinAPI keybd_event on background task so WH_KEYBOARD_LL (Awakened PoE Trade) catches it without blocking render thread
+            Task.Run(async () =>
+            {
+                try
+                {
+                    keybd_event(vk, scan, 0, UIntPtr.Zero);
+                    await Task.Delay(25).ConfigureAwait(false);
+                    keybd_event(vk, scan, KEYEVENTF_KEYUP, UIntPtr.Zero);
+                }
+                catch { /* ignore */ }
+            });
+
+            ShowToast(Loc.T(
+                $"AUTO-PANIC [{key}] (HP {hpPct:F0}% | Pool {poolPct:F0}%)",
+                $"АВТО-СЕЙВ [{key}] (ХП {hpPct:F0}% | Пул {poolPct:F0}%)"));
+        }
+        catch { /* safe ignore */ }
+    }
 
     private void ScanNearbyBombs(double nowSec)
     {
