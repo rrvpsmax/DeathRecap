@@ -117,7 +117,7 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         _historyPath = Path.Combine(ConfigDirectory, "death_history.json");
         _screenshotsDir = Path.Combine(ConfigDirectory, "screenshots");
 
-        _audio.Initialize(ConfigDirectory);
+        _audio.Initialize(ConfigDirectory, DirectoryFullName);
         _ninja.Initialize(ConfigDirectory);
         LoadHistory();
         RebuildModDeathStats();

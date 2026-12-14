@@ -45,12 +45,35 @@ public sealed class AudioAlertManager : IDisposable
         _worker.Start();
     }
 
-    public void Initialize(string configDir)
+    public void Initialize(string configDir, string pluginDir = null)
     {
         _soundsDir = Path.Combine(configDir, "sounds");
         try
         {
             Directory.CreateDirectory(_soundsDir);
+
+            // Auto-copy bundled default .wav files from plugin folder (Compiled or Source) into config/DeathRecap/sounds/
+            // Never overwrites user's custom .wav files.
+            if (!string.IsNullOrWhiteSpace(pluginDir))
+            {
+                string[] candidateDirs =
+                {
+                    Path.Combine(pluginDir, "sounds"),
+                    Path.GetFullPath(Path.Combine(pluginDir, "..", "..", "Source", "DeathRecap", "sounds"))
+                };
+                foreach (var srcDir in candidateDirs)
+                {
+                    if (!Directory.Exists(srcDir)) continue;
+                    foreach (var srcFile in Directory.GetFiles(srcDir, "*.wav"))
+                    {
+                        var dstFile = Path.Combine(_soundsDir, Path.GetFileName(srcFile));
+                        if (!File.Exists(dstFile))
+                            File.Copy(srcFile, dstFile, overwrite: false);
+                    }
+                    break;
+                }
+            }
+
             var readmePath = Path.Combine(_soundsDir, "README_SOUNDS.txt");
             if (!File.Exists(readmePath))
             {
