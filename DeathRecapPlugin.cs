@@ -649,7 +649,32 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             {
                 var json = File.ReadAllText(_historyPath);
                 var list = JsonConvert.DeserializeObject<List<DeathRecord>>(json);
-                if (list != null) _history.AddRange(list);
+                if (list != null)
+                {
+                    foreach (var rec in list)
+                    {
+                        rec.AreaName = MapModCatalog.CleanPoeName(rec.AreaName);
+                        if (rec.MapMods != null)
+                        {
+                            for (int i = 0; i < rec.MapMods.Count; i++)
+                            {
+                                var m = rec.MapMods[i];
+                                if (!string.IsNullOrWhiteSpace(m?.StatKey))
+                                    rec.MapMods[i] = MapModCatalog.ClassifyMapStat(m.StatKey, m.Value, m.IsAltarOrMidMap);
+                            }
+                        }
+                        if (rec.AltarMods != null)
+                        {
+                            for (int i = 0; i < rec.AltarMods.Count; i++)
+                            {
+                                var a = rec.AltarMods[i];
+                                if (!string.IsNullOrWhiteSpace(a?.StatKey))
+                                    rec.AltarMods[i] = MapModCatalog.ClassifyMapStat(a.StatKey, a.Value, isAltarOrMidMap: true);
+                            }
+                        }
+                    }
+                    _history.AddRange(list);
+                }
             }
         }
         catch { /* ignore corrupted history */ }

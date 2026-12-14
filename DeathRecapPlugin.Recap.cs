@@ -326,7 +326,7 @@ public partial class DeathRecapPlugin
             Timestamp = DateTime.Now,
             CharacterName = _activeCharName,
             IsNearDeath = isNearDeath,
-            AreaName = area?.DisplayName ?? area?.Name ?? "Unknown Area",
+            AreaName = MapModCatalog.CleanPoeName(area?.DisplayName ?? area?.Name ?? "Unknown Area"),
             AreaLevel = area?.RealLevel ?? GameController.IngameState?.Data?.CurrentAreaLevel ?? 0,
             MaxHp = Math.Max(1, life.MaxHP),
             MaxEs = Math.Max(0, life.MaxES),
@@ -832,10 +832,11 @@ public partial class DeathRecapPlugin
         };
 
         ImGui.TextColored(catColor, $"[{rec.CategoryLabel}]");
+        var cleanArea = MapModCatalog.CleanPoeName(rec.AreaName);
         ImGui.SameLine();
         ImGui.Text(Loc.T(
-            $"{rec.AreaName} (lvl {rec.AreaLevel}) | {rec.LeagueMechanic} - {rec.Timestamp:HH:mm:ss dd.MM}",
-            $"{rec.AreaName} (ур. {rec.AreaLevel}) | {rec.LeagueMechanic} - {rec.Timestamp:HH:mm:ss dd.MM}"));
+            $"{cleanArea} (lvl {rec.AreaLevel}) | {rec.LeagueMechanic} - {rec.Timestamp:HH:mm:ss dd.MM}",
+            $"{cleanArea} (ур. {rec.AreaLevel}) | {rec.LeagueMechanic} - {rec.Timestamp:HH:mm:ss dd.MM}"));
 
         if (ImGui.SmallButton(Loc.T("Copy Report", "Скопировать отчёт")))
         {
@@ -947,7 +948,7 @@ public partial class DeathRecapPlugin
             }
         }
 
-        var badMods = rec.MapMods.Where(m => m.Risk >= ModRiskLevel.Medium).ToList();
+        var badMods = rec.MapMods.Where(m => m.Risk >= ModRiskLevel.Medium && !m.IsAltarOrMidMap).ToList();
         var badAltars = rec.AltarMods.Where(a => a.Risk >= ModRiskLevel.Medium).ToList();
         if (ImGui.CollapsingHeader(Loc.T($"Details: Dangerous Map & Altar Mods ({badMods.Count + badAltars.Count})##mods", $"Подробности: Опасные моды карты и алтарей ({badMods.Count + badAltars.Count})##mods")))
         {
@@ -1094,9 +1095,9 @@ public partial class DeathRecapPlugin
             var runInfo = mg.Runs > 0
                 ? Loc.T($" | {mg.Count}/{mg.EffRuns} maps = {mg.Rate:F0}% lethal", $" | {mg.Count}/{mg.EffRuns} карт = {mg.Rate:F0}% смертн.")
                 : "";
-            ImGui.TextColored(RiskColor(mg.Risk), Loc.T(
+            ImGui.TextColored(RiskColor(mg.Risk), Esc(Loc.T(
                 $" - {mg.Label}: {mg.Count} deaths ({pctOfDeaths:F0}% of deaths){runInfo}",
-                $" - {mg.Label}: {mg.Count} смертей ({pctOfDeaths:F0}% всех смертей){runInfo}"));
+                $" - {mg.Label}: {mg.Count} смертей ({pctOfDeaths:F0}% всех смертей){runInfo}")));
         }
 
         ImGui.Spacing();
@@ -1104,9 +1105,9 @@ public partial class DeathRecapPlugin
         foreach (var grp in deaths.GroupBy(d => d.LeagueMechanic).OrderByDescending(g => g.Count()))
         {
             var cnt = grp.Count();
-            ImGui.Text(Loc.T(
+            ImGui.Text(Esc(Loc.T(
                 $" - {grp.Key}: {cnt} deaths ({(float)cnt / deaths.Count * 100f:F0}%)",
-                $" - {grp.Key}: {cnt} смертей ({(float)cnt / deaths.Count * 100f:F0}%)"));
+                $" - {grp.Key}: {cnt} смертей ({(float)cnt / deaths.Count * 100f:F0}%)")));
         }
 
         ImGui.Spacing();
@@ -1119,14 +1120,14 @@ public partial class DeathRecapPlugin
             .Take(10)
             .ToList();
         foreach (var dg in debGroups)
-            ImGui.Text($" - {dg.Name}: {dg.Count} ({(float)dg.Count / deaths.Count * 100f:F0}%)");
+            ImGui.Text(Esc($" - {dg.Name}: {dg.Count} ({(float)dg.Count / deaths.Count * 100f:F0}%)"));
 
         ImGui.Spacing();
         ImGui.TextColored(ColCyan, Loc.T("DEATH TYPES:", "ТИПЫ СМЕРТЕЙ:"));
         foreach (var grp in deaths.GroupBy(d => d.CategoryLabel).OrderByDescending(g => g.Count()))
         {
             var cnt = grp.Count();
-            ImGui.Text($" - {grp.Key}: {cnt} ({(float)cnt / deaths.Count * 100f:F0}%)");
+            ImGui.Text(Esc($" - {grp.Key}: {cnt} ({(float)cnt / deaths.Count * 100f:F0}%)"));
         }
         ImGui.EndChild();
     }

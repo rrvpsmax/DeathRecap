@@ -62,7 +62,8 @@ public sealed class NinjaPriceService : IDisposable
     {
         "Currency", "Fragment", "Scarab", "DivinationCard", "Essence",
         "Fossil", "Resonator", "Oil", "DeliriumOrb", "Tattoo",
-        "Omen", "Runegraft", "AllflameEmber", "Artifact"
+        "Omen", "Runegraft", "AllflameEmber", "Artifact",
+        "Thread", "Astrolabe"
     };
 
     private static readonly string[] StashTypes =
@@ -70,7 +71,8 @@ public sealed class NinjaPriceService : IDisposable
         "UniqueWeapon", "UniqueArmour", "UniqueAccessory", "UniqueFlask",
         "UniqueJewel", "UniqueTincture", "UniqueRelic", "UniqueMap",
         "Map", "BlightedMap", "BlightRavagedMap", "SkillGem",
-        "Invitation", "Beast"
+        "Invitation", "Beast", "Wombgift", "IncursionTemple",
+        "Viscera", "Corpse"
     };
 
     private static readonly Regex IconPathRegex = new(@"/image/([^/]+)/", RegexOptions.Compiled);
@@ -470,13 +472,20 @@ public sealed class NinjaPriceService : IDisposable
             var (isGem, gemLvl, gemQual, gemCorr) = SafeExileApi.GetGemInfo(entity);
             var path = entity.Path ?? entity.Metadata ?? "";
 
-            // Skip plain rare/magic gear (we only price currency, scarabs, fragments, cards, uniques, gems, maps, stackables)
+            // Skip plain rare/magic gear (we only price currency, scarabs, fragments, cards, uniques, gems, maps, viscera, corpses, stackables)
             bool isSpecialCommodity = path.Contains("/Currency/", StringComparison.OrdinalIgnoreCase) ||
                                       path.Contains("/MapFragments/", StringComparison.OrdinalIgnoreCase) ||
                                       path.Contains("/DivinationCards/", StringComparison.OrdinalIgnoreCase) ||
                                       path.Contains("/Maps/", StringComparison.OrdinalIgnoreCase) ||
                                       path.Contains("/Gems/", StringComparison.OrdinalIgnoreCase) ||
                                       path.Contains("/AtlasInvitations/", StringComparison.OrdinalIgnoreCase) ||
+                                      path.Contains("/Viscera/", StringComparison.OrdinalIgnoreCase) ||
+                                      path.Contains("/Corpse", StringComparison.OrdinalIgnoreCase) ||
+                                      path.Contains("/Wombgift", StringComparison.OrdinalIgnoreCase) ||
+                                      path.Contains("/Incursion/", StringComparison.OrdinalIgnoreCase) ||
+                                      path.Contains("/Thread", StringComparison.OrdinalIgnoreCase) ||
+                                      path.Contains("/Astrolabe", StringComparison.OrdinalIgnoreCase) ||
+                                      iconKey.Contains("/viscera/", StringComparison.OrdinalIgnoreCase) ||
                                       stackSize > 1;
 
             if (!isSpecialCommodity && rarity != ItemRarity.Unique && !isGem && mapTier == 0)

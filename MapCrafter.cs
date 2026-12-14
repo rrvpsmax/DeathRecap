@@ -371,8 +371,8 @@ public static class MapCrafter
         int maxCount = 0;
         foreach (var kv in mapModDeathCounts)
         {
-            var low = kv.Key.ToLowerInvariant();
-            if (rule.StatKeyMatchers.Any(m => low.Contains(m)))
+            var norm = MapModCatalog.NormalizeStatKey(kv.Key);
+            if (rule.StatKeyMatchers.Any(m => norm.Contains(MapModCatalog.NormalizeStatKey(m))))
                 maxCount = Math.Max(maxCount, kv.Value);
         }
         return maxCount;
@@ -384,8 +384,8 @@ public static class MapCrafter
         int maxCount = 0;
         foreach (var kv in modMapRuns)
         {
-            var low = kv.Key.ToLowerInvariant();
-            if (rule.StatKeyMatchers.Any(m => low.Contains(m)))
+            var norm = MapModCatalog.NormalizeStatKey(kv.Key);
+            if (rule.StatKeyMatchers.Any(m => norm.Contains(MapModCatalog.NormalizeStatKey(m))))
                 maxCount = Math.Max(maxCount, kv.Value);
         }
         return maxCount;

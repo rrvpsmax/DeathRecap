@@ -12,22 +12,36 @@ public static class MapModCatalog
 
     private static readonly ModRule[] MapRules =
     {
-        // Standard T1-T16 map mods
+        // Standard T1-T16 map mods (matches both snake_case and ExileCore PascalCase GameStat names)
         new("elemental_reflect", "Elemental Reflect", "Отражение урона от стихий", ModRiskLevel.Critical, "tal d", "урона от стих"),
+        new("reflect_elemental", "Elemental Reflect", "Отражение урона от стихий", ModRiskLevel.Critical, "tal d", "урона от стих"),
         new("physical_reflect", "Physical Reflect", "Отражение физического урона", ModRiskLevel.Critical, "f phys", "физического у"),
+        new("reflect_physical", "Physical Reflect", "Отражение физического урона", ModRiskLevel.Critical, "f phys", "физического у"),
         new("cannot_leech", "Cannot Leech", "Нельзя похищать ресурсы", ModRiskLevel.Critical, "cannot lee", "похищать рес"),
+        new("unable_to_leech", "Cannot Leech", "Нельзя похищать ресурсы", ModRiskLevel.Critical, "cannot lee", "похищать рес"),
         new("no_life_or_mana_regen", "Cannot Regenerate Life/ES/Mana", "Нельзя регенерировать ХП/ману/ЭЩ", ModRiskLevel.Critical, "not reg", "не могут рег"),
         new("cannot_regenerate", "Cannot Regenerate", "Нельзя регенерировать", ModRiskLevel.Critical, "not reg", "не могут рег"),
         new("maximum_all_elemental_resistances", "-Max Elemental Resistances", "Минус к максимуму сопротивлений", ModRiskLevel.Critical, "-\\d+% max", "к максимуму всех"),
+        new("max_all_elemental_resistances", "-Max Elemental Resistances", "Минус к максимуму сопротивлений", ModRiskLevel.Critical, "-\\d+% max", "к максимуму всех"),
         new("additional_elemental_resistance_penetration", "Monsters Penetrate Ele Res", "Монстры пробивают сопротивления стихиям", ModRiskLevel.Critical, "penetr", "пробивает"),
         new("reduced_block_chance", "Reduced Block Chance", "Снижен шанс блока", ModRiskLevel.Critical, "block", "шанс блока сниж"),
+        new("less_block_chance", "Reduced Block Chance", "Снижен шанс блока", ModRiskLevel.Critical, "block", "шанс блока сниж"),
         new("reduced_recovery_rate", "Less Recovery Rate (Life/ES)", "Меньше скорости восстановления ХП/ЭЩ", ModRiskLevel.High, "less rec", "скорость восст"),
+        new("less_recovery_rate", "Less Recovery Rate (Life/ES)", "Меньше скорости восстановления ХП/ЭЩ", ModRiskLevel.High, "less rec", "скорость восст"),
         new("critical_strike_multiplier", "Monster Crit Multiplier", "Множитель критического удара монстров", ModRiskLevel.High, "crit", "множителю крит"),
         new("critical_strike_chance", "Monster Crit Chance", "Шанс критического удара монстров", ModRiskLevel.High, "crit", "множителю крит"),
         new("extra_fire_damage", "Extra Fire Damage", "Доп. урон от огня", ModRiskLevel.High, "as fire", "виде урона от ог"),
+        new("as_extra_fire", "Extra Fire Damage", "Доп. урон от огня", ModRiskLevel.High, "as fire", "виде урона от ог"),
+        new("to_add_as_fire", "Extra Fire Damage", "Доп. урон от огня", ModRiskLevel.High, "as fire", "виде урона от ог"),
         new("extra_cold_damage", "Extra Cold Damage", "Доп. урон от холода", ModRiskLevel.High, "as cold", "виде урона от хо"),
+        new("as_extra_cold", "Extra Cold Damage", "Доп. урон от холода", ModRiskLevel.High, "as cold", "виде урона от хо"),
+        new("to_add_as_cold", "Extra Cold Damage", "Доп. урон от холода", ModRiskLevel.High, "as cold", "виде урона от хо"),
         new("extra_lightning_damage", "Extra Lightning Damage", "Доп. урон от молнии", ModRiskLevel.High, "as light", "виде урона от мо"),
+        new("as_extra_lightning", "Extra Lightning Damage", "Доп. урон от молнии", ModRiskLevel.High, "as light", "виде урона от мо"),
+        new("to_add_as_lightning", "Extra Lightning Damage", "Доп. урон от молнии", ModRiskLevel.High, "as light", "виде урона от мо"),
         new("extra_chaos_damage", "Extra Chaos Damage", "Доп. урон хаосом", ModRiskLevel.High, "extra ch", "урона хаосом"),
+        new("as_extra_chaos", "Extra Chaos Damage", "Доп. урон хаосом", ModRiskLevel.High, "extra ch", "урона хаосом"),
+        new("to_add_as_chaos", "Extra Chaos Damage", "Доп. урон хаосом", ModRiskLevel.High, "extra ch", "урона хаосом"),
         new("curse_with_elemental_weakness", "Curse: Elemental Weakness", "Проклятие: Уязвимость к стихиям", ModRiskLevel.High, "weakn", "уязвимостью к ст"),
         new("curse_with_vulnerability", "Curse: Vulnerability", "Проклятие: Беззащитность", ModRiskLevel.High, "vulner", "беззащитностью"),
         new("curse_with_enfeeble", "Curse: Enfeeble", "Проклятие: Слабость", ModRiskLevel.Medium, "enfeeb", "слабостью"),
@@ -35,8 +49,10 @@ public static class MapModCatalog
         new("steal_charges", "Monsters Steal Charges on Hit", "Монстры похищают заряды при ударе", ModRiskLevel.High, "steal", "похищают зар"),
         new("overwhelm_physical", "Overwhelm Physical DR", "Подавление снижения физ. урона", ModRiskLevel.High, "overwh", "подавляют"),
         new("monster_damage", "Increased Monster Damage", "Увеличение урона монстров", ModRiskLevel.High, "ster dam", "урона монстров"),
+        new("monsters_damage", "Increased Monster Damage", "Увеличение урона монстров", ModRiskLevel.High, "ster dam", "урона монстров"),
         new("monster_speed", "Turbo Speed (Atk/Cast/Move)", "Скорость атаки/чар/передвижения монстров", ModRiskLevel.High, "er mov", "передвижения м"),
         new("monster_attack_speed", "Increased Monster Attack Speed", "Повышение скорости атаки монстров", ModRiskLevel.Medium, "attack speed", "скорости атаки м"),
+        new("monsters_attack_speed", "Increased Monster Attack Speed", "Повышение скорости атаки монстров", ModRiskLevel.Medium, "attack speed", "скорости атаки м"),
         new("additional_projectiles", "Additional Projectiles", "Дополнительные снаряды монстров", ModRiskLevel.High, "projectil", "дополнительных сн"),
         new("area_of_effect", "Increased Monster AoE", "Увеличение области действия монстров", ModRiskLevel.Medium, "area of", "области дейст"),
         new("poison_on_hit", "Monsters Poison on Hit", "Монстры отравляют при ударе", ModRiskLevel.High, "poison on", "отравляют при"),
@@ -47,8 +63,10 @@ public static class MapModCatalog
         new("desecrated_ground", "Desecrated Ground (Chaos)", "Участки осквернённой земли", ModRiskLevel.High, "desecrat", "осквернённой з"),
         new("chilled_ground", "Chilled Ground", "Участки замёрзшей земли", ModRiskLevel.Medium, "chilled g", "замерзшей з"),
         new("reduced_aura_effect", "Reduced Effect of Non-Curse Auras", "Ослабление эффекта аур не-проклятий", ModRiskLevel.High, "non-curse", "эффекта аур"),
+        new("less_aura_effect", "Reduced Effect of Non-Curse Auras", "Ослабление эффекта аур не-проклятий", ModRiskLevel.High, "non-curse", "эффекта аур"),
         new("reduced_flask_charges", "Reduced Flask Charges Gained", "Уменьшение зарядов флакона", ModRiskLevel.Medium, "flask ch", "зарядов флакона"),
         new("reduced_armour", "Reduced Armour", "Меньше брони у игроков", ModRiskLevel.High, "less arm", "меньше брони"),
+        new("less_armour", "Reduced Armour", "Меньше брони у игроков", ModRiskLevel.High, "less arm", "меньше брони"),
         new("reduced_chance_to_suppress", "Reduced Spell Suppression", "Меньше подавленного урона от чар", ModRiskLevel.Medium, "suppres", "подавленного ур"),
         new("wither", "Monsters Inflict Wither", "Монстры накладывают Истощение", ModRiskLevel.High, "wither", "накладывают ист"),
         new("exposure", "Monsters Inflict Exposure", "Восприимчивость", ModRiskLevel.High, "expos", "восприимчив"),
@@ -217,6 +235,37 @@ public static class MapModCatalog
     };
 
     private static readonly Regex CamelSplitRegex = new(@"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", RegexOptions.Compiled);
+    private static readonly Regex PoeIfElseTagRegex = new(@"<if:[^>]+>\{[^}]*\}<else>\{([^}]*)\}", RegexOptions.Compiled | RegexOptions.IgnoreCase);
+    private static readonly Regex PoeAnyTagRegex = new(@"<[^>]+>", RegexOptions.Compiled);
+
+    public static string NormalizeStatKey(string statKey)
+    {
+        if (string.IsNullOrEmpty(statKey)) return "";
+        var sb = new StringBuilder(statKey.Length);
+        foreach (var ch in statKey)
+        {
+            if (char.IsLetterOrDigit(ch))
+                sb.Append(char.ToLowerInvariant(ch));
+        }
+        return sb.ToString();
+    }
+
+    public static string CleanPoeName(string raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return raw ?? "";
+        var cleaned = PoeIfElseTagRegex.Replace(raw, "$1");
+        cleaned = PoeAnyTagRegex.Replace(cleaned, "");
+        return cleaned.Trim();
+    }
+
+    private static readonly string[] AltarLootTokens =
+    {
+        "todrop", "duplicate", "dropped", "scarab", "currency", "divination",
+        "downsidesapplied", "upsidesapplied", "itemquantity", "itemrarity", "packsize",
+        "additionalbreach", "additionalabyss", "additionalshrine", "additionalstrongbox",
+        "additionalharbinger", "additionalessence", "additionalsyndicate", "additionallegion",
+        "chanceforfinalboss", "mapbossdrops", "gemquality", "experiencegain", "vault", "chest"
+    };
 
     private static readonly string[] DangerousEffectTokens =
     {
@@ -323,13 +372,14 @@ public static class MapModCatalog
 
     public static MapModEntry ClassifyMapStat(string statKey, int value, bool isAltarOrMidMap = false)
     {
-        var lower = statKey.ToLowerInvariant();
+        var norm = NormalizeStatKey(statKey);
         foreach (var r in MapRules)
         {
-            if (lower.Contains(r.Match))
+            var matchNorm = NormalizeStatKey(r.Match);
+            if (norm.Contains(matchNorm))
             {
                 var risk = r.Risk;
-                if (r.Match == "maximum_all_elemental_resistances" && value >= 0)
+                if ((matchNorm == "maximumallelementalresistances" || matchNorm == "maxallelementalresistances") && value >= 0)
                     risk = ModRiskLevel.Info;
                 var prefix = isAltarOrMidMap ? Loc.T("[ALTAR] ", "[АЛТАРЬ] ") : "";
                 var lbl = Loc.IsRu ? r.LabelRu : r.LabelEn;
@@ -346,12 +396,14 @@ public static class MapModCatalog
             }
         }
 
-        if (lower.Contains("todrop") || lower.Contains("downsidesapplied") || lower.Contains("upsidesapplied"))
+        // Altar loot / reward upsides should NEVER appear in "Dangerous Map & Altar Mods"
+        if (AltarLootTokens.Any(tok => norm.Contains(tok)))
         {
+            var pretty = CamelSplitRegex.Replace(statKey.Replace("Map", "").Replace("Pct", "% ").Replace("_", " "), " ").Trim();
             return new MapModEntry
             {
                 StatKey = statKey,
-                Label = $"{(isAltarOrMidMap ? Loc.T("[ALTAR-LOOT] ", "[АЛТАРЬ-ЛУТ] ") : "")}{statKey}: {FormatVal(value)}",
+                Label = $"{(isAltarOrMidMap ? Loc.T("[ALTAR-LOOT] ", "[АЛТАРЬ-ЛУТ] ") : "")}{pretty}: {FormatVal(value)}",
                 Value = value,
                 Risk = ModRiskLevel.Info,
                 IsAltarOrMidMap = isAltarOrMidMap,
@@ -359,7 +411,7 @@ public static class MapModCatalog
             };
         }
 
-        var clean = statKey.Replace("Map", "").Replace("_", " ");
+        var clean = CamelSplitRegex.Replace(statKey.Replace("Map", "").Replace("Pct", "% ").Replace("_", " "), " ").Trim();
         return new MapModEntry
         {
             StatKey = statKey,
