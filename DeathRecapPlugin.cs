@@ -27,7 +27,9 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
     private List<MapModEntry> _currentAltarMods = new();
     private Dictionary<string, int> _mapModDeathCounts = new(StringComparer.OrdinalIgnoreCase);
 
-    // Character-specific Map Crafting Profile & Batch Counters
+    // Sacred Flora (Harvest 3.30) overlay state (prevents sound spam per entity/roll)
+    private readonly Dictionary<uint, string> _lastFloraSignatures = new();
+    private bool _crafterFloraTab;
     private string _activeCharName = "Default";
     private CharacterMapProfile _mapProfile = new();
     private BuildAnalysisReport _lastBuildScan;
@@ -150,6 +152,7 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         _baselineCaptured = false;
         _currentMapMods.Clear();
         _currentAltarMods.Clear();
+        _lastFloraSignatures.Clear();
 
         if (Settings.EnableDeathRecapModule.Value || Settings.EnableMapCrafterModule.Value || Settings.EnableCombatAlertsModule.Value)
             EnsureCharacterProfileLoaded();
@@ -318,6 +321,9 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             if (Settings.ShowAltarWarnings.Value)
                 RenderEldritchAltarWarnings();
 
+            if (Settings.ShowSacredFloraScanner.Value)
+                RenderSacredFloraOverlay();
+
             if (Settings.ShowMapRiskBanner.Value || editMode)
                 RenderMapRiskBanner(editMode);
 
@@ -449,7 +455,8 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
     private void RenderMainWindow()
     {
         ImGui.SetNextWindowSize(new Vector2(880, 650), ImGuiCond.FirstUseEver);
-        if (!ImGui.Begin(Loc.T($"DeathRecap & Tools — {_activeCharName} (F8)", $"DeathRecap и Инструменты — {_activeCharName} (F8)"), ref _showWindow))
+        var hk = Settings.ToggleWindowHotkey.Value.Key.ToString();
+        if (!ImGui.Begin(Loc.T($"DeathRecap & Tools — {_activeCharName} ({hk})###DeathRecapMain", $"DeathRecap и Инструменты — {_activeCharName} ({hk})###DeathRecapMain"), ref _showWindow))
         {
             ImGui.End();
             return;
@@ -575,6 +582,7 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
                     _mapProfile.BannedRuleIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     _mapProfile.BannedT17RuleIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     _mapProfile.ModMapRuns ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                    _mapProfile.SacredFloraJackpotIds ??= SacredFloraHelper.GetDefaultJackpotIds();
                     MapCrafter.ApplyDefaultT17Bans(_mapProfile);
                     RebuildModDeathStats();
                     return;
@@ -588,6 +596,7 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
             _lastBuildScan = BuildAnalyzer.AnalyzeAndConfigure(GameController, _mapProfile, strictXpMode: false);
         else
             MapCrafter.ApplyPresetGuardianBlock(_mapProfile);
+        _mapProfile.SacredFloraJackpotIds ??= SacredFloraHelper.GetDefaultJackpotIds();
         MapCrafter.ApplyDefaultT17Bans(_mapProfile);
         RebuildModDeathStats();
         SaveCharacterMapProfile();

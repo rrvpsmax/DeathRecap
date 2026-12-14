@@ -18,7 +18,7 @@ public class DeathRecapSettings : ISettings
     };
 
     [Menu("Toggle window hotkey", "Open / close DeathRecap window manually")]
-    public HotkeyNodeV2 ToggleWindowHotkey { get; set; } = new HotkeyNodeV2(Keys.F8);
+    public HotkeyNodeV2 ToggleWindowHotkey { get; set; } = new HotkeyNodeV2(Keys.F7);
 
     // ==================== 1. MODULE MASTER SWITCHES (ZERO CPU WHEN OFF) ====================
     [Menu("[Module] Death Recap (Core)", "Black-box HP/ES/flask timeline, lag detector, death analysis & screenshots. OFF = 0 CPU")]
@@ -37,7 +37,7 @@ public class DeathRecapSettings : ISettings
     public ToggleNode EnableNinjaPriceModule { get; set; } = new ToggleNode(true);
 
     // ==================== 2. DEATH RECAP & MINI OVERLAY ====================
-    [Menu("On-death popup mode", "Mini Overlay (compact corner card), Full Window (F8), or Off")]
+    [Menu("On-death popup mode", "Mini Overlay (compact corner card), Full Window (F7), or Off")]
     public ListNode AutoOpenMode { get; set; } = new ListNode
     {
         Values = new List<string> { "Mini Overlay", "Full Window", "Off" },
@@ -142,6 +142,12 @@ public class DeathRecapSettings : ISettings
 
     [Menu("Craft Assistant: Show Batch Bar", "Show compact summary bar of Safe / Prep / Reroll / Bricked maps when stash or inventory is open")]
     public ToggleNode ShowCraftBatchBar { get; set; } = new ToggleNode(true);
+
+    [Menu("Harvest (Sacred Flora): Highlight roots on map", "Highlight rolled Sacred Flora bushes on map (Jackpot / Good / Reroll)")]
+    public ToggleNode ShowSacredFloraScanner { get; set; } = new ToggleNode(true);
+
+    [Menu("Harvest (Sacred Flora): STOP-SAFE sound on Jackpot", "Play chime when a rolled Harvest bush hits one of your selected Jackpot mods")]
+    public ToggleNode SacredFloraJackpotSound { get; set; } = new ToggleNode(true);
 
     // ==================== 5. XP TRACKER ====================
     [Menu("Show XP Tracker HUD", "Compact live XP/hour, % to next level, ETA and current map XP bar")]
@@ -277,6 +283,8 @@ public class DeathRecapSettings : ISettings
         HighlightMapsInStashAndInv.Value = true;
         ShowHoveredMapTooltip.Value = true;
         ShowCraftBatchBar.Value = true;
+        ShowSacredFloraScanner.Value = true;
+        SacredFloraJackpotSound.Value = true;
 
         ShowXpHud.Value = true;
         LowXpStallSeconds.Value = 28;

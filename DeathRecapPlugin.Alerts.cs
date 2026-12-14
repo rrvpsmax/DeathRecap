@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using ExileCore.PoEMemory.Components;
 using ExileCore.Shared.Enums;
 using ImGuiNET;
 
@@ -221,6 +222,106 @@ public partial class DeathRecapPlugin
                     var tp = new Vector2(rect.Left, Math.Max(4, rect.Top - ts.Y - 4));
                     dl.AddRectFilled(tp - new Vector2(4, 2), tp + ts + new Vector2(4, 2), uBg, 3f);
                     dl.AddText(tp, uCol, badge);
+                }
+            }
+        }
+        catch { /* safe ignore */ }
+    }
+
+    private void RenderSacredFloraOverlay()
+    {
+        try
+        {
+            var labels = GameController.IngameState?.IngameUi?.ItemsOnGroundLabelElement?.LabelsOnGround;
+            if (labels == null || labels.Count == 0) return;
+
+            var targets = _mapProfile?.SacredFloraJackpotIds ?? SacredFloraHelper.GetDefaultJackpotIds();
+            var dl = ImGui.GetBackgroundDrawList();
+            var nowSec = GameController.ElapsedMs / 1000.0;
+            uint uBg = ImGui.ColorConvertFloat4ToU32(new Vector4(0.05f, 0.05f, 0.09f, 0.92f));
+
+            foreach (var lbl in labels)
+            {
+                if (lbl?.ItemOnGround == null || lbl.Label == null || !lbl.Label.IsVisible) continue;
+                var ent = lbl.ItemOnGround;
+                var meta = ent.Metadata ?? ent.Path ?? "";
+                var rect = lbl.Label.GetClientRect();
+                if (rect.Width < 30 || rect.Height < 14) continue;
+
+                var txt = CollectAllText(lbl.Label, 0);
+                if (!SacredFloraHelper.IsSacredFloraLabel(meta, txt)) continue;
+
+                bool isBoss = SacredFloraHelper.IsBossSpecimen(meta, txt);
+                bool isNormal = false;
+                List<string> internalMods = null;
+                try
+                {
+                    if (ent.TryGetComponent<ObjectMagicProperties>(out var omp) && omp != null)
+                    {
+                        isNormal = omp.Rarity == MonsterRarity.White;
+                        if (omp.Mods != null && omp.Mods.Count > 0)
+                            internalMods = omp.Mods.ToList();
+                    }
+                }
+                catch { /* ignore */ }
+
+                var eval = SacredFloraHelper.Evaluate(txt, internalMods, targets, isNormal, isBoss);
+
+                Vector4 col = eval.Verdict switch
+                {
+                    SacredFloraVerdict.BossSpecimen => ColPurple,
+                    SacredFloraVerdict.Jackpot => ColGold,
+                    SacredFloraVerdict.Good => ColGreen,
+                    SacredFloraVerdict.Normal => ColWhite,
+                    _ => ColGray
+                };
+                uint uCol = ImGui.ColorConvertFloat4ToU32(col);
+
+                var p1 = new Vector2(rect.Left, rect.Top);
+                var p2 = new Vector2(rect.Right, rect.Bottom);
+                dl.AddRect(p1, p2, uCol, 3f);
+                if (eval.Verdict == SacredFloraVerdict.Jackpot || eval.Verdict == SacredFloraVerdict.BossSpecimen)
+                {
+                    dl.AddRect(p1 - new Vector2(1, 1), p2 + new Vector2(1, 1), uCol, 3f);
+                    dl.AddRect(p1 - new Vector2(2, 2), p2 + new Vector2(2, 2), uCol, 3f);
+                }
+
+                string badge = eval.Verdict switch
+                {
+                    SacredFloraVerdict.BossSpecimen => Loc.T("[HARVEST BOSS!]", "[БОСС РОЩИ!]"),
+                    SacredFloraVerdict.Jackpot =>
+                        Loc.T("[STOP! JACKPOT] ", "[СТОП! ДОРОГОЙ] ") +
+                        string.Join(" + ", eval.Jackpots.Select(x => x.DisplayShort)) +
+                        (eval.Goods.Count > 0 ? " | +" + string.Join(", ", eval.Goods.Take(2).Select(x => x.DisplayShort)) : ""),
+                    SacredFloraVerdict.Good =>
+                        Loc.T("[GOOD] ", "[ХОРОШИЙ] ") + string.Join(" + ", eval.Goods.Take(3).Select(x => x.DisplayShort)),
+                    SacredFloraVerdict.Normal =>
+                        Loc.T("[NORMAL - ALCH / ALT]", "[ОБЫЧНЫЙ — КИНЬ АЛХИМКУ]"),
+                    _ =>
+                        Loc.T("[REROLL]", "[КРУТИ ДАЛЬШЕ]")
+                };
+
+                var ts = ImGui.CalcTextSize(badge);
+                var tp = new Vector2(rect.Left, Math.Max(4, rect.Top - ts.Y - 5));
+                dl.AddRectFilled(tp - new Vector2(5, 2), tp + ts + new Vector2(5, 2), uBg, 3f);
+                dl.AddRect(tp - new Vector2(5, 2), tp + ts + new Vector2(5, 2), uCol, 3f);
+                dl.AddText(tp, uCol, badge);
+
+                // Play STOP-SAFE chime once when a bush rolls into a Jackpot
+                if (eval.Verdict == SacredFloraVerdict.Jackpot && Settings.SacredFloraJackpotSound.Value)
+                {
+                    if (!_lastFloraSignatures.TryGetValue(ent.Id, out var prevSig) || prevSig != eval.Signature)
+                    {
+                        _lastFloraSignatures[ent.Id] = eval.Signature;
+                        if (prevSig != null) // trigger on roll change (or first seen jackpot)
+                            _audio.Trigger(AudioAlertKind.CraftSafe, Settings.AudioAlertMode.Value, Settings.AudioVolume.Value, Settings.TtsSpeechRate.Value, nowSec, 0.8);
+                        else
+                            _audio.Trigger(AudioAlertKind.CraftSafe, Settings.AudioAlertMode.Value, Settings.AudioVolume.Value, Settings.TtsSpeechRate.Value, nowSec, 1.5);
+                    }
+                }
+                else
+                {
+                    _lastFloraSignatures[ent.Id] = eval.Signature;
                 }
             }
         }

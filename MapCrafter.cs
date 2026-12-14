@@ -65,6 +65,7 @@ public class CharacterMapProfile
     public bool AutoBanFromDeaths { get; set; } = true;
     public int AutoBanMinDeathRatePct { get; set; } = 30;
     public Dictionary<string, int> ModMapRuns { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> SacredFloraJackpotIds { get; set; } = null;
 }
 
 public readonly struct RuleMortalityInfo

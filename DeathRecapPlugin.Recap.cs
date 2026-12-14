@@ -656,7 +656,8 @@ public partial class DeathRecapPlugin
                 for (int i = 1; i < compactLines.Count; i++)
                     ImGui.TextColored(i == 1 ? ColYellow : ColGray, Esc(compactLines[i]));
 
-                if (ImGui.SmallButton(Loc.T("Details (F8)", "Подробнее (F8)")))
+                var hk = Settings.ToggleWindowHotkey.Value.Key.ToString();
+                if (ImGui.SmallButton(Loc.T($"Details ({hk})", $"Подробнее ({hk})")))
                 {
                     _selectedIndex = 0;
                     _showWindow = true;

@@ -494,17 +494,74 @@ public partial class DeathRecapPlugin
             SaveCharacterMapProfile();
         }
 
-        // ==================== T1-T16 vs T17 POOL SWITCHER + REGEX ====================
+        // ==================== T1-T16 vs T17 vs HARVEST (SACRED FLORA) SWITCHER ====================
         ImGui.Separator();
-        ImGui.PushStyleColor(ImGuiCol.Button, !_crafterT17Tab ? new Vector4(0.18f, 0.45f, 0.72f, 1f) : new Vector4(0.20f, 0.22f, 0.26f, 1f));
+        ImGui.PushStyleColor(ImGuiCol.Button, (!_crafterT17Tab && !_crafterFloraTab) ? new Vector4(0.18f, 0.45f, 0.72f, 1f) : new Vector4(0.20f, 0.22f, 0.26f, 1f));
         if (ImGui.Button(Loc.T($"T1–T16 Mods ({MapCrafter.StandardRules.Length})", $"Моды T1–T16 ({MapCrafter.StandardRules.Length})")))
+        {
             _crafterT17Tab = false;
+            _crafterFloraTab = false;
+        }
         ImGui.PopStyleColor();
         ImGui.SameLine();
-        ImGui.PushStyleColor(ImGuiCol.Button, _crafterT17Tab ? new Vector4(0.58f, 0.22f, 0.68f, 1f) : new Vector4(0.20f, 0.22f, 0.26f, 1f));
+        ImGui.PushStyleColor(ImGuiCol.Button, (_crafterT17Tab && !_crafterFloraTab) ? new Vector4(0.58f, 0.22f, 0.68f, 1f) : new Vector4(0.20f, 0.22f, 0.26f, 1f));
         if (ImGui.Button(Loc.T($"T17 Nightmare Mods ({MapCrafter.T17Rules.Length})", $"Моды T17 ({MapCrafter.T17Rules.Length})")))
+        {
             _crafterT17Tab = true;
+            _crafterFloraTab = false;
+        }
         ImGui.PopStyleColor();
+        ImGui.SameLine();
+        ImGui.PushStyleColor(ImGuiCol.Button, _crafterFloraTab ? new Vector4(0.75f, 0.52f, 0.12f, 1f) : new Vector4(0.20f, 0.22f, 0.26f, 1f));
+        if (ImGui.Button(Loc.T($"Harvest Bushes ({SacredFloraHelper.Rules.Length})", $"Роща / Кусты ({SacredFloraHelper.Rules.Length})")))
+        {
+            _crafterFloraTab = true;
+        }
+        ImGui.PopStyleColor();
+
+        if (_crafterFloraTab)
+        {
+            _mapProfile.SacredFloraJackpotIds ??= SacredFloraHelper.GetDefaultJackpotIds();
+            ImGui.SameLine();
+            if (ImGui.Button(Loc.T("Reset Harvest Defaults", "Сброс Рощи по умолч.")))
+            {
+                _mapProfile.SacredFloraJackpotIds = SacredFloraHelper.GetDefaultJackpotIds();
+                SaveCharacterMapProfile();
+                ShowToast(Loc.T("Harvest jackpot mods reset to defaults!", "Моды Рощи сброшены по умолчанию!"));
+            }
+
+            bool floraOn = Settings.ShowSacredFloraScanner.Value;
+            if (ImGui.Checkbox(Loc.T("Highlight Harvest bushes on map", "Подсвечивать кусты Рощи на карте"), ref floraOn))
+                Settings.ShowSacredFloraScanner.Value = floraOn;
+            ImGui.SameLine();
+            bool floraSnd = Settings.SacredFloraJackpotSound.Value;
+            if (ImGui.Checkbox(Loc.T("STOP-SAFE chime on Jackpot", "Звук колокольчика при дорогом моде"), ref floraSnd))
+                Settings.SacredFloraJackpotSound.Value = floraSnd;
+
+            ImGui.TextColored(ColGold, Loc.T(
+                "Check the mods you want to highlight as GOLD [STOP! JACKPOT] while rolling Sacred Flora bushes:",
+                "Отметь галочками моды, на которых куст подсветится ЗОЛОТОМ [СТОП! ДОРОГОЙ] и звякнет колокольчик:"));
+            ImGui.Separator();
+
+            ImGui.BeginChild("##SacredFloraRulesScroll", new Vector2(0, 0));
+            ImGui.Columns(2, "##FloraCols", false);
+            foreach (var rule in SacredFloraHelper.Rules)
+            {
+                bool isTarget = _mapProfile.SacredFloraJackpotIds.Contains(rule.Id);
+                ImGui.PushStyleColor(ImGuiCol.Text, isTarget ? ColGold : ColGray);
+                if (ImGui.Checkbox($"{rule.DisplayName}##flora_{rule.Id}", ref isTarget))
+                {
+                    if (isTarget) _mapProfile.SacredFloraJackpotIds.Add(rule.Id);
+                    else _mapProfile.SacredFloraJackpotIds.Remove(rule.Id);
+                    SaveCharacterMapProfile();
+                }
+                ImGui.PopStyleColor();
+                ImGui.NextColumn();
+            }
+            ImGui.Columns(1);
+            ImGui.EndChild();
+            return;
+        }
 
         var craftRegex = MapCrafter.BuildCraftRegex(_mapProfile, _mapModDeathCounts, Settings.MapRiskMinDeaths.Value, t17Mode: _crafterT17Tab);
         ImGui.SameLine();
