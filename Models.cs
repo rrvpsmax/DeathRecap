@@ -20,6 +20,25 @@ public enum ModRiskLevel
     Critical = 3
 }
 
+public enum TimelineEventKind
+{
+    FlaskUsed,
+    FlaskEnded,
+    DefenseLost,
+    DefenseGained,
+    ChargesDropped,
+    LagSpike
+}
+
+public class TimelineEvent
+{
+    public float SecondsBefore { get; set; }
+    public float NormalizedX { get; set; } // 0..1 position along HP/ES graph
+    public TimelineEventKind Kind { get; set; }
+    public string ShortTag { get; set; } = "";
+    public string Description { get; set; } = "";
+}
+
 public class TickSnapshot
 {
     public double TimeSec { get; set; }
@@ -29,6 +48,9 @@ public class TickSnapshot
     public int MaxEs { get; set; }
     public int CurMana { get; set; }
     public int MaxMana { get; set; }
+    public int LatencyMs { get; set; }
+    public float OverlayFps { get; set; }
+    public float GameTimeGapMs { get; set; }
     public int Pool => CurHp + CurEs;
     public int MaxPool => Math.Max(1, MaxHp + MaxEs);
     public float PoolPct => (float)Pool / MaxPool * 100f;
@@ -56,6 +78,9 @@ public class DefenseSnapshot
     public int FrenzyCharges { get; set; }
     public int Rage { get; set; }
     public bool HasFortify { get; set; }
+    public int FortifyStacks { get; set; }
+    public bool HasElusive { get; set; }
+    public int ElusiveEffect { get; set; }
     public bool HasGuardSkill { get; set; }
     public string GuardSkillName { get; set; } = "";
     public bool HasManaInfusedStaff { get; set; }
@@ -78,6 +103,7 @@ public class DamageSpike
     public int PoolAfter { get; set; }
     public string Note { get; set; } = "";
     public string SuspectedAttacker { get; set; } = "";
+    public List<string> AttackerMods { get; set; } = new();
 }
 
 public class HitAttackerSample
@@ -88,6 +114,7 @@ public class HitAttackerSample
     public string Rarity { get; set; } = "";
     public string SkillName { get; set; } = "";
     public float Distance { get; set; }
+    public List<string> AllMods { get; set; } = new();
     public List<string> DangerousMods { get; set; } = new();
 }
 
@@ -140,6 +167,15 @@ public class DeathRecord
     public float LargestHitPct { get; set; }
     public float TimeToDieSec { get; set; }
     public int RemainingEsAtDeath { get; set; }
+    public float WindowDurationSec { get; set; } = 6f;
+
+    // Lag / Freeze diagnostics
+    public int PeakLatencyMs { get; set; }
+    public int AvgLatencyMs { get; set; }
+    public float MinFps { get; set; }
+    public float MaxFrameGapMs { get; set; }
+    public bool IsLagSuspected { get; set; }
+    public string LagReason { get; set; } = "";
 
     public List<string> VerdictLines { get; set; } = new();
     public List<string> MissingDefenses { get; set; } = new();
@@ -147,6 +183,7 @@ public class DeathRecord
 
     public float[] HpGraph { get; set; } = Array.Empty<float>();
     public float[] EsGraph { get; set; } = Array.Empty<float>();
+    public List<TimelineEvent> TimelineEvents { get; set; } = new();
     public List<DamageSpike> Spikes { get; set; } = new();
     public List<HitAttackerSample> CaughtAttackers { get; set; } = new();
     public List<BuffSnapshot> DebuffsAtDeath { get; set; } = new();

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace DeathRecap;
 
@@ -11,6 +12,7 @@ public static class MapModCatalog
 
     private static readonly ModRule[] MapRules =
     {
+        // Standard T1-T16 map mods
         new("elemental_reflect", "Elemental Reflect", "Отражение урона от стихий", ModRiskLevel.Critical, "tal d", "урона от стих"),
         new("physical_reflect", "Physical Reflect", "Отражение физического урона", ModRiskLevel.Critical, "f phys", "физического у"),
         new("cannot_leech", "Cannot Leech", "Нельзя похищать ресурсы", ModRiskLevel.Critical, "cannot lee", "похищать рес"),
@@ -51,6 +53,29 @@ public static class MapModCatalog
         new("wither", "Monsters Inflict Wither", "Монстры накладывают Истощение", ModRiskLevel.High, "wither", "накладывают ист"),
         new("exposure", "Monsters Inflict Exposure", "Восприимчивость", ModRiskLevel.High, "expos", "восприимчив"),
         new("avoid_elemental_ailments", "Monsters Avoid Ele Ailments", "Монстры избегают стихийных состояний", ModRiskLevel.Info, "", ""),
+
+        // T17 (Nightmare) specific map mods
+        new("shaper_touched", "[T17] Rare Monsters are Shaper-Touched", "[T17] Редкие монстры под касанием Создателя", ModRiskLevel.Critical, "shaper-t", "касания соз"),
+        new("sawblade", "[T17] Bloodstained Sawblades", "[T17] Окровавленные пилы", ModRiskLevel.Critical, "sawbl", "окровавл"),
+        new("drowning", "[T17] Drowning Orbs", "[T17] Утопляющие сферы", ModRiskLevel.Critical, "drown", "утопля"),
+        new("volatile_core", "[T17] Rare Monsters spawn Volatile Cores", "[T17] Редкие монстры создают Volatile Cores", ModRiskLevel.Critical, "volatile", "летучих яд"),
+        new("petrif", "[T17] Petrification Statues", "[T17] Статуи окаменения", ModRiskLevel.Critical, "petrif", "окаменен"),
+        new("tentacle", "[T17] Unstable Tentacle Fiends", "[T17] Нестабильные щупальца", ModRiskLevel.High, "tentacl", "щупал"),
+        new("awakener", "[T17] Awakener's Desolation", "[T17] Запустение Пробудителя (лужи)", ModRiskLevel.Critical, "desolat", "запустени"),
+        new("searing_exarch_rune", "[T17] Searing Exarch Runes", "[T17] Руны Пылающего экзарха", ModRiskLevel.High, "exarch", "руны"),
+        new("maven_interfere", "[T17] Maven interferes with Players", "[T17] Мейвен вмешивается", ModRiskLevel.High, "maven", "мейвен"),
+        new("marked_for_death", "[T17] Marked for Death", "[T17] Метка смерти (нет регена +50% урона)", ModRiskLevel.Critical, "marked for", "меткой смерт"),
+        new("action_speed", "[T17] Reduced Action Speed per skill", "[T17] Снижение скорости действий за умение", ModRiskLevel.Critical, "action sp", "скорость дейст"),
+        new("player_less_area", "[T17] Less Area of Effect", "[T17] Уменьшение области действия игрока", ModRiskLevel.High, "less area", "меньше област"),
+        new("cooldown_recovery", "[T17] Less Cooldown Recovery Rate", "[T17] Снижение перезарядки умений", ModRiskLevel.High, "cooldown", "перезаряд"),
+        new("remove_life_and_es", "[T17] Monsters remove 5% Life/ES on hit", "[T17] Монстры снимают 5% ХП/ЭЩ при ударе", ModRiskLevel.Critical, "remove 5%", "удаляют 5%"),
+        new("no_damage_3_seconds", "[T17] Deal no damage 3 of every 10s", "[T17] Нет урона 3 сек из каждых 10", ModRiskLevel.Critical, "3 out of", "не наносят урон"),
+        new("union_of_souls", "[T17] Union of Souls", "[T17] Союз душ (мобы растут после смертей)", ModRiskLevel.High, "union of", "союз душ"),
+        new("less_defences", "[T17] Players have Less Defences", "[T17] Снижены все защиты игрока", ModRiskLevel.Critical, "less defen", "меньше защит"),
+        new("monster_suppress", "[T17] Monsters +100% Spell Suppression", "[T17] Монстры подавляют 100% чар", ModRiskLevel.High, "suppress", "подавляют"),
+        new("monster_block", "[T17] Monsters Block Attacks", "[T17] Монстры блокируют атаки", ModRiskLevel.Medium, "block att", "блокируют"),
+        new("additional_rare_mod", "[T17] Rare Monsters have +2 Modifiers", "[T17] У редких монстров +2 свойства", ModRiskLevel.High, "additional mod", "дополнительных св"),
+        new("physical_as_extra_random", "[T17] Monsters gain Extra Random Element", "[T17] Монстры получают доп. стихийный урон", ModRiskLevel.High, "random ele", "случайной стих"),
     };
 
     private static readonly (string Match, string LabelEn, string LabelRu, ModRiskLevel Risk)[] DebuffRules =
@@ -76,6 +101,9 @@ public static class MapModCatalog
         ("sapped", "Sapped", "Ослабление (Sapped)", ModRiskLevel.Medium),
         ("exposure", "Exposure (-Ele Res)", "Восприимчивость (-стих. резы)", ModRiskLevel.High),
         ("impale", "Impale", "Прокол", ModRiskLevel.High),
+        ("drowning", "Drowning (instant kill at max stacks!)", "Утопление (мгновенная смерть при заполнении!)", ModRiskLevel.Critical),
+        ("petrif", "Petrified (cannot move/act!)", "Окаменение (полный паралич!)", ModRiskLevel.Critical),
+        ("marked_for_death", "Marked for Death (+50% dmg taken, no regen!)", "Метка смерти (+50% урона, нет регена!)", ModRiskLevel.Critical),
         ("ground_burning", "Standing on Burning Ground", "Стоял на горящей земле", ModRiskLevel.Medium),
         ("ground_desecrated", "Standing on Desecrated Ground (Chaos)", "Стоял на осквернённой земле (хаос)", ModRiskLevel.High),
         ("ground_caustic", "Standing on Caustic Ground (Chaos)", "Стоял на едкой земле (хаос)", ModRiskLevel.High),
@@ -93,32 +121,102 @@ public static class MapModCatalog
         ("chilled", "Chilled", "Охлаждение (Chilled)", ModRiskLevel.Info),
     };
 
-    private static readonly (string Token, string En, string Ru)[] MonsterModTranslations =
+    // Expanded Archnemesis / Rare monster mods & auras catalog (ordered from most specific to generic)
+    private static readonly (string Token, string En, string Ru, bool IsDangerous, bool IsAura)[] MonsterModCatalog =
     {
-        ("OverwhelmPDR", "Overwhelm Phys DR", "Игнор брони (Overwhelm)"),
-        ("Overwhelm", "Overwhelm Phys DR", "Игнор брони (Overwhelm)"),
-        ("RemoveFlaskCharge", "Drains Flask Charges", "Сжигает заряды фласок"),
-        ("SoulEater", "Soul Eater", "Пожиратель душ (Soul Eater)"),
-        ("ManaSiphoner", "Mana Siphoner ring", "Кольцо молнии (Mana Siphoner)"),
-        ("Volatile", "Volatile bomb", "Летящая бомба (Volatile)"),
-        ("Detonate", "Detonate Dead", "Взрыв трупов (Detonate Dead)"),
-        ("Corpse", "Corpse Explosion", "Взрыв трупов"),
-        ("Penetrat", "Penetrates Resists", "Пробивает резисты"),
-        ("Crit", "Heavy Crits", "Сильные криты"),
-        ("Haste", "Haste", "Ускорение (Haste)"),
-        ("ExtraChaos", "Extra Chaos Damage", "Доп. урон хаосом"),
-        ("Chaosweaver", "Chaos Damage", "Урон хаосом"),
-        ("StormStrider", "Lightning Mirage", "Молнии-клоны (Lightning Mirage)"),
-        ("LightningMirage", "Lightning Mirage", "Молнии-клоны"),
-        ("MagmaBarrier", "Magma Barrier", "Огненный щит (Magma Barrier)"),
-        ("Toxic", "Toxic Orbs", "Ядовитые шары (Toxic)"),
-        ("Bleed", "Bleed", "Кровотечение"),
-        ("Poison", "Poison", "Яд"),
-        ("Impale", "Impale", "Прокол (Impale)"),
-        ("Wither", "Wither (+Chaos taken)", "Истощение (+хаос урон)"),
-        ("Executioner", "Executioner (no heal >50%)", "Нельзя хилиться выше 50% (Executioner)"),
-        ("TemporalBubble", "Temporal Bubble", "Купол замедления (Temporal Bubble)"),
+        // High-threat Archnemesis & Auras
+        ("OverwhelmPDR", "Overwhelm Phys DR", "Игнор брони (Overwhelm)", true, false),
+        ("Overwhelm", "Overwhelm Phys DR", "Игнор брони (Overwhelm)", true, false),
+        ("SoulEater", "Soul Eater", "Пожиратель душ (Soul Eater)", true, false),
+        ("ManaSiphoner", "Mana Siphoner", "Кольцо молнии (Mana Siphoner)", true, true),
+        ("RemoveFlaskCharge", "Drains Flask Charges", "Сжигает заряды фласок", true, false),
+        ("FlaskDrain", "Drains Flask Charges", "Сжигает заряды фласок", true, false),
+        ("Volatile", "Volatile Core", "Летящая бомба (Volatile)", true, false),
+        ("DetonateDead", "Detonate Dead", "Взрыв трупов (Detonate Dead)", true, false),
+        ("CorpseDetonator", "Corpse Detonator", "Взрыв трупов (Corpse Detonator)", true, false),
+        ("CorpseExplosion", "Corpse Explosion", "Взрыв трупов", true, false),
+        ("HasteAura", "Haste Aura", "Аура ускорения (Haste Aura)", true, true),
+        ("SpeedAura", "Haste Aura", "Аура ускорения", true, true),
+        ("CritAura", "Substantial Extra Crit Aura", "Аура критов (Crit Aura)", true, true),
+        ("PhysicalDamageAura", "Substantial Extra Phys Aura", "Аура физ. урона", true, true),
+        ("DamageAura", "Extra Damage Aura", "Аура урона", true, true),
+        ("AlliesDealExtraPhys", "Allies Deal Extra Phys Aura", "Аура доп. физ. урона", true, true),
+        ("AlliesCrit", "Allies Crit Aura", "Аура критов союзников", true, true),
+        ("AlliesHaste", "Allies Haste Aura", "Аура ускорения союзников", true, true),
+        ("CannotDie", "Allies Cannot Die Aura", "Аура бессмертия союзников", true, true),
+        ("ProximityShield", "Proximity Shield", "Щит близости (Proximity Shield)", false, true),
+        ("TemporalBubble", "Temporal Bubble", "Купол замедления (Temporal Bubble)", true, true),
+        ("StormStrider", "Lightning Mirage", "Молнии-клоны (Storm Strider)", true, false),
+        ("LightningMirage", "Lightning Mirage", "Молнии-клоны (Lightning Mirage)", true, false),
+        ("StormHerald", "Lightning Storm (Herald)", "Молнии с неба (Storm Herald)", true, false),
+        ("HeraldingMinions", "Heralding Minions (Totems)", "Тотемы молний (Heralding Minions)", true, false),
+        ("MagmaBarrier", "Magma Barrier", "Огненный щит (Magma Barrier)", true, false),
+        ("FlameStrider", "Fire Trail / Balls", "Огненный след (Flame Strider)", true, false),
+        ("FrostStrider", "Chilling Trail", "Ледяной след (Frost Strider)", false, false),
+        ("IcePrison", "Ice Prison", "Ледяная тюрьма (Ice Prison)", true, false),
+        ("CrystalSkin", "Crystal-Skinned (Exploding Crystals)", "Взрыв кристаллов (Crystal-Skinned)", true, false),
+        ("Toxic", "Toxic Orbs", "Ядовитые шары (Toxic)", true, false),
+        ("Executioner", "Executioner (no heal >50%)", "Запрет хила >50% (Executioner)", true, true),
+        ("Penetrat", "Penetrates Resists", "Пробивает резисты", true, false),
+        ("IgnoreElementalResistance", "Ignores Ele Resists", "Игнорирует стихийные резисты", true, false),
+        ("ExtraChaos", "Extra Chaos Damage", "Доп. урон хаосом", true, false),
+        ("Chaosweaver", "Chaos Damage + Wither", "Урон хаосом (Chaosweaver)", true, false),
+        ("ExtraFire", "Extra Fire Damage", "Доп. урон огнём", true, false),
+        ("ExtraCold", "Extra Cold Damage", "Доп. урон холодом", true, false),
+        ("ExtraLightning", "Extra Lightning Damage", "Доп. урон молнией", true, false),
+        ("FireDamage", "Extra Fire Damage", "Доп. урон огнём", false, false),
+        ("ColdDamage", "Extra Cold Damage", "Доп. урон холодом", false, false),
+        ("LightningDamage", "Extra Lightning Damage", "Доп. урон молнией", false, false),
+        ("PhysicalDamage", "Extra Physical Damage", "Доп. физ. урон", true, false),
+        ("AlwaysCrit", "Always Crits", "Всегда критует", true, false),
+        ("ExtraCrit", "Extra Crit Chance & Multi", "Усиленные криты (Extra Crit)", true, false),
+        ("Crit", "Heavy Crits", "Сильные криты (Crit)", true, false),
+        ("Hasted", "Hasted", "Ускорение (Hasted)", true, false),
+        ("Haste", "Hasted", "Ускорение (Haste)", true, false),
+        ("Frenzied", "Frenzied (Frenzy Charges)", "Заряды ярости (Frenzied)", true, false),
+        ("Berserker", "Berserker (Low-Life Rampage)", "Берсерк (урон при низком ХП)", true, false),
+        ("Gargantuan", "Gargantuan (+Life/AoE)", "Гигант (+ХП и AoE)", false, false),
+        ("Assassin", "Assassin (Crit + Shroud Walker)", "Ассасин (крит + телепорт)", true, false),
+        ("ShroudWalker", "Shroud Walker (Teleport)", "Телепорт за спину (Shroud Walker)", true, false),
+        ("Trickster", "Trickster (Flee + Degen)", "Трикстер (убегает)", false, false),
+        ("SteelInfused", "Steel-Infused (Phys + Overwhelm)", "Стальной (физ + игнор брони)", true, false),
+        ("Bonebreaker", "Bonebreaker (Stun + Phys)", "Костолом (оглушение + физа)", true, false),
+        ("Juggernaut", "Juggernaut (Unstoppable)", "Джаггернаут (не замедлить)", false, false),
+        ("ArcaneBuffer", "Arcane Buffer (ES + Stun Nova)", "Энергощит + взрыв (Arcane Buffer)", false, false),
+        ("Sentinel", "Sentinel (Block + Reckoning)", "Блок + контратака (Sentinel)", false, false),
+        ("Rejuvenating", "Rejuvenating (Regen + No-Heal Wave)", "Реген + волна запрета хила", true, false),
+        ("Vampiric", "Vampiric (Leech + No-Leech)", "Вампирик (лич + блок лича)", false, false),
+        ("Consecrator", "Consecrated Ground", "Освящённая земля", false, false),
+        ("Bleed", "Inflicts Bleeding", "Кровотечение (Bleed)", true, false),
+        ("CorruptedBlood", "Corrupted Blood", "Осквернённая кровь (CB)", true, false),
+        ("Poison", "Inflicts Poison", "Яд (Poison)", true, false),
+        ("Impale", "Inflicts Impale", "Прокол (Impale)", true, false),
+        ("Wither", "Inflicts Wither", "Истощение (Wither)", true, false),
+        ("Ignite", "Always Ignites", "Поджог (Ignite)", false, false),
+        ("Freeze", "Always Freezes", "Заморозка (Freeze)", true, false),
+        ("Shock", "Always Shocks", "Шок (Shock)", true, false),
+        ("MultiProj", "Additional Projectiles", "Доп. снаряды", true, false),
+        ("ExtraProjectiles", "Additional Projectiles", "Доп. снаряды", true, false),
+        ("ShaperTouched", "Shaper-Touched", "Касание Создателя (Shaper-Touched)", true, false),
+        ("KitavaTouched", "Kitava-Touched", "Касание Китавы", true, false),
+        ("InnocenceTouched", "Innocence-Touched", "Касание Невинности", true, false),
+        ("LunarisTouched", "Lunaris-Touched", "Касание Лунарис", true, false),
+        ("SolarisTouched", "Solaris-Touched", "Касание Солярис", true, false),
+        ("ArakaaliTouched", "Arakaali-Touched", "Касание Аракаали", true, false),
+        ("ShakariTouched", "Shakari-Touched", "Касание Шакари", true, false),
+        ("TukohamaTouched", "Tukohama-Touched", "Касание Тукохамы", true, false),
+        ("AbberathTouched", "Abberath-Touched", "Касание Абберата", true, false),
+        ("BrineKingTouched", "Brine King-Touched", "Касание Морского царя", true, false),
+        ("Essence", "Essence Empowered", "Усилен Сущностью (Essence)", true, false),
+        ("ExtraLife", "Extra Life", "Повышенное здоровье", false, false),
+        ("EnergyShield", "Extra Energy Shield", "Энергощит", false, false),
+        ("Resistant", "Elemental Resistant", "Сопротивление стихиям", false, false),
+        ("ChaosResistant", "Chaos Resistant", "Сопротивление хаосу", false, false),
+        ("Armoured", "Armoured", "Бронированный", false, false),
+        ("Hexproof", "Hexproof", "Невосприимчив к проклятиям", false, false),
     };
+
+    private static readonly Regex CamelSplitRegex = new(@"(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", RegexOptions.Compiled);
 
     private static readonly string[] DangerousEffectTokens =
     {
@@ -126,7 +224,7 @@ public static class MapModCatalog
         "BurningGround", "ShockedGround", "LightningMirage", "StormCall", "Meteor", "Slam",
         "Beam", "Laser", "Siphoner", "Degen", "Poison", "Toxic", "Magma", "Fireball", "Nova",
         "Spike", "Barrage", "Mortar", "Searing", "Exarch", "Eater", "Maven", "Shaper", "Elder",
-        "Sirus", "Blood", "Tentacle", "Orb", "Ball", "GroundEffect", "Hazard"
+        "Sirus", "Blood", "Tentacle", "Orb", "Ball", "GroundEffect", "Hazard", "Sawblade", "Drowning", "Petrif"
     };
 
     private static readonly (string Token, string En, string Ru)[] MechanicRules =
@@ -153,26 +251,74 @@ public static class MapModCatalog
         ("DetonateDead", "Detonate Dead (DD)", "Взрыв трупов (DD)"),
     };
 
+    public static bool IsIgnoredInternalMonsterMod(string rawMod)
+    {
+        if (string.IsNullOrWhiteSpace(rawMod)) return true;
+        var low = rawMod.ToLowerInvariant();
+        return low.Contains("implicit") || low.Contains("monsterdisplay") || low.Contains("monsterlevel") ||
+               low.Contains("mapboss") || low.Contains("monster_scale") || low.Contains("rarity") ||
+               low.StartsWith("monsterpack") || low.StartsWith("monsterdrop") || low.Contains("grantskill");
+    }
+
     public static string TranslateMonsterMod(string rawMod)
     {
         if (string.IsNullOrWhiteSpace(rawMod)) return "";
-        foreach (var (tok, en, ru) in MonsterModTranslations)
+        foreach (var (tok, en, ru, _, isAura) in MonsterModCatalog)
         {
             if (rawMod.Contains(tok, StringComparison.OrdinalIgnoreCase))
-                return Loc.IsRu ? ru : en;
+            {
+                var text = Loc.IsRu ? ru : en;
+                return isAura && !text.Contains("Aura", StringComparison.OrdinalIgnoreCase) && !text.Contains("Аура", StringComparison.OrdinalIgnoreCase)
+                    ? (Loc.IsRu ? $"[Аура] {text}" : $"[Aura] {text}")
+                    : text;
+            }
         }
-        return rawMod.Replace("MonsterMod", "");
+
+        // Clean fallback for any unrecognized Archnemesis / league monster mod
+        var cleaned = rawMod
+            .Replace("MonsterArchnemesis", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("MonsterMod", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("Monster", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("Rare", "", StringComparison.OrdinalIgnoreCase)
+            .Replace("_", " ")
+            .Trim();
+        cleaned = CamelSplitRegex.Replace(cleaned, " ").Trim();
+        return string.IsNullOrWhiteSpace(cleaned) ? rawMod : cleaned;
     }
 
     public static bool IsDangerousMonsterMod(string mod)
     {
         if (string.IsNullOrWhiteSpace(mod)) return false;
-        foreach (var (tok, _, _) in MonsterModTranslations)
+        foreach (var (tok, _, _, isDangerous, _) in MonsterModCatalog)
         {
             if (mod.Contains(tok, StringComparison.OrdinalIgnoreCase))
-                return true;
+                return isDangerous;
         }
         return false;
+    }
+
+    public static List<string> FormatMonsterMods(IEnumerable<string> rawMods, int maxCount = 6)
+    {
+        var result = new List<string>();
+        if (rawMods == null) return result;
+
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // Dangerous mods first, then remaining human-readable mods
+        var ordered = rawMods
+            .Where(m => !IsIgnoredInternalMonsterMod(m))
+            .OrderByDescending(IsDangerousMonsterMod);
+
+        foreach (var m in ordered)
+        {
+            var tr = TranslateMonsterMod(m);
+            if (string.IsNullOrWhiteSpace(tr)) continue;
+            if (seen.Add(tr))
+            {
+                result.Add(tr);
+                if (result.Count >= maxCount) break;
+            }
+        }
+        return result;
     }
 
     public static MapModEntry ClassifyMapStat(string statKey, int value, bool isAltarOrMidMap = false)
@@ -200,7 +346,6 @@ public static class MapModCatalog
             }
         }
 
-        // Ignore harmless reward altar stats like "Boss drops +2 Chaos Orb" or "NumberOfEldritchAltarDownsidesApplied"
         if (lower.Contains("todrop") || lower.Contains("downsidesapplied") || lower.Contains("upsidesapplied"))
         {
             return new MapModEntry
@@ -346,6 +491,14 @@ public static class MapModCatalog
         if (totalBurstDmg < rec.LargestSingleHit) totalBurstDmg = rec.LargestSingleHit;
         int pool = Math.Max(1, rec.MaxHp + rec.MaxEs);
 
+        // 0. Lag / Freeze warning FIRST so player doesn't blame build or ban safe map mods
+        if (rec.IsLagSuspected && !string.IsNullOrWhiteSpace(rec.LagReason))
+        {
+            rec.VerdictLines.Add(Loc.T(
+                $"PROBABLE LAG / FREEZE: {rec.LagReason} — not a fair build death (excluded from auto-ban if enabled).",
+                $"ВЕРОЯТНАЯ ПРИЧИНА — ЛАГ / ФРИЗ КЛИЕНТА: {rec.LagReason} — не вини билд и не бань нормальные моды карты."));
+        }
+
         // 1. Simple human explanation of WHAT HAPPENED
         switch (rec.Category)
         {
@@ -361,8 +514,8 @@ public static class MapModCatalog
             case DeathCategory.OneShot:
                 rec.CategoryLabel = Loc.T("ONE-SHOT", "ВАНШОТ");
                 rec.VerdictLines.Add(Loc.T(
-                    $"Instant one-shot (-{rec.LargestSingleHit} dmg in {rec.TimeToDieSec:F2}s) in {rec.LeagueMechanic} — hit bypassed block and wiped your pool ({pool}).",
-                    $"Мгновенный ваншот (-{rec.LargestSingleHit} урона за {rec.TimeToDieSec:F2}с) в механике «{rec.LeagueMechanic}» — удар прошёл мимо блока и пробил весь пул ({pool})."));
+                    $"Instant one-shot (-{rec.LargestSingleHit} dmg in {rec.TimeToDieSec:F2}s) in {rec.LeagueMechanic} — hit wiped your pool ({pool}).",
+                    $"Мгновенный ваншот (-{rec.LargestSingleHit} урона за {rec.TimeToDieSec:F2}с) в механике «{rec.LeagueMechanic}» — удар пробил весь пул ({pool})."));
                 rec.Recommendations.Add(Loc.T(
                     "Only Max Hit (+HP/ES, +Max Res, Endurance Charges) and avoiding lethal combos (-Max Res + Crit + Extra Ele) stop one-shots.",
                     "От ваншотов спасают только Max Hit (+ХП/ЭЩ, +Max Res, Endurance Charges) и отказ от комбо модов (-Max Res + Crit + Extra Ele)."));
@@ -391,15 +544,53 @@ public static class MapModCatalog
                 break;
         }
 
+        if (rec.IsLagSuspected && !rec.IsNearDeath)
+            rec.CategoryLabel = Loc.T($"{rec.CategoryLabel} (LAG)", $"{rec.CategoryLabel} (ЛАГ)");
+
+        // 1b. Specific rare/unique killer with exact Archnemesis mods
+        if (rec.CaughtAttackers.Count > 0)
+        {
+            var topKiller = rec.CaughtAttackers[0];
+            var killerMods = FormatMonsterMods(topKiller.AllMods.Count > 0 ? topKiller.AllMods : topKiller.DangerousMods, 5);
+            if (killerMods.Count > 0)
+            {
+                rec.VerdictLines.Add(Loc.T(
+                    $"Attacker: [{topKiller.Rarity}] {topKiller.MonsterName} ({topKiller.SkillName}) — Mods: {string.Join(", ", killerMods)}.",
+                    $"Атаковал: [{topKiller.Rarity}] {topKiller.MonsterName} ({topKiller.SkillName}) — Свойства: {string.Join(", ", killerMods)}."));
+            }
+            else
+            {
+                rec.VerdictLines.Add(Loc.T(
+                    $"Attacker: [{topKiller.Rarity}] {topKiller.MonsterName} ({topKiller.SkillName}, dist {topKiller.Distance:F0}).",
+                    $"Атаковал: [{topKiller.Rarity}] {topKiller.MonsterName} ({topKiller.SkillName}, дист. {topKiller.Distance:F0})."));
+            }
+        }
+
+        // 1c. Flasks / defenses that dropped right before death (within 2.0s)
+        var recentDrops = rec.TimelineEvents
+            .Where(e => e.SecondsBefore <= 2.2f &&
+                        (e.Kind == TimelineEventKind.FlaskEnded ||
+                         e.Kind == TimelineEventKind.DefenseLost ||
+                         e.Kind == TimelineEventKind.ChargesDropped))
+            .OrderBy(e => e.SecondsBefore)
+            .Take(3)
+            .ToList();
+        if (recentDrops.Count > 0)
+        {
+            var dropStr = string.Join("; ", recentDrops.Select(e => $"-{e.SecondsBefore:F2}{Loc.T("s", "с")}: {e.Description}"));
+            rec.VerdictLines.Add(Loc.T(
+                $"Dropped right before death: {dropStr}.",
+                $"Спало прямо перед смертью: {dropStr}."));
+        }
+
         // 2. Concrete math-backed WHY YOU DIED
         var def = rec.DefensesAtDeath;
 
-        // Sentinel of Radiance check with survival math!
         if (!def.HasSentinelOfRadiance)
         {
             int savedDmg = (int)(totalBurstDmg * 0.20);
             int reducedTotal = totalBurstDmg - savedDmg;
-            bool wouldSurvive = !rec.IsNearDeath && reducedTotal < pool;
+            bool wouldSurvive = !rec.IsNearDeath && !rec.IsLagSuspected && reducedTotal < pool;
             rec.VerdictLines.Add(wouldSurvive
                 ? Loc.T(
                     $"MAIN CAUSE: Sentinel of Radiance was not active (-20% dmg taken)! With it you would take ~{savedDmg} less damage and SURVIVE!",
@@ -411,7 +602,6 @@ public static class MapModCatalog
             rec.Recommendations.Add(Loc.T("Resummon Sentinel of Radiance before opening Breaches / packs (lasts 20s)!", "Перепризывай Sentinel of Radiance перед открытием Брича / пачек (он живёт 20 сек)!"));
         }
 
-        // Resists check
         if (def.ResistsAvailable)
         {
             if (def.FireRes < 75) rec.VerdictLines.Add(Loc.T($"FIRE RES DROPPED: {def.FireRes}% (< 75%) — incoming fire damage was amplified!", $"ПРОСЕЛ РЕЗИСТ К ОГНЮ: {def.FireRes}% (< 75%) — входящий огонь был сильно завышен!"));
@@ -420,7 +610,6 @@ public static class MapModCatalog
             if (def.ChaosRes < 50) rec.VerdictLines.Add(Loc.T($"Low Chaos Resist: {def.ChaosRes}%.", $"Низкий Chaos Resist: {def.ChaosRes}%."));
         }
 
-        // Stun / Brine King check
         if (rec.DebuffsAtDeath.Any(d => d.Name.Contains("brine_king_stun_immunity", StringComparison.OrdinalIgnoreCase) || d.Name.Contains("stun", StringComparison.OrdinalIgnoreCase)))
         {
             rec.VerdictLines.Add(Loc.T(
@@ -428,21 +617,20 @@ public static class MapModCatalog
                 "Тебя ОГЛУШИЛО ударом (сработал Brine King) — ты на долю секунды перестал бить и личить ХП."));
         }
 
-        // Overwhelm PDR / dangerous monster mods nearby
+        // Dangerous monster mods nearby (if not already covered by top killer)
         var allDangerMods = rec.NearbyThreats.SelectMany(t => t.DangerousMods).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (allDangerMods.Count > 0)
         {
-            var humanMods = allDangerMods.Select(TranslateMonsterMod).Distinct().Take(3).ToList();
+            var humanMods = allDangerMods.Select(TranslateMonsterMod).Distinct().Take(4).ToList();
             rec.VerdictLines.Add(Loc.T(
-                $"Dangerous mods on nearby enemies: {string.Join(", ", humanMods)}.",
-                $"У врагов рядом были опасные моды: {string.Join(", ", humanMods)}."));
+                $"Dangerous mods on nearby elites: {string.Join(", ", humanMods)}.",
+                $"Опасные моды у элитных врагов рядом: {string.Join(", ", humanMods)}."));
             if (allDangerMods.Any(m => m.Contains("Overwhelm", StringComparison.OrdinalIgnoreCase)))
                 rec.Recommendations.Add(Loc.T(
                     "Enemies with Overwhelm bypass Armour — only HP/ES, Sentinel, Endurance Charges and Guard skills help.",
                     "Враги с «Игнор брони (Overwhelm)» пробивают броню — против них спасают только ХП/ЭЩ, Sentinel, Endurance и Guard-скилл."));
         }
 
-        // Shock / Curses
         var critDebuffs = rec.DebuffsAtDeath.Where(d => d.Risk == ModRiskLevel.Critical).ToList();
         if (critDebuffs.Count > 0)
         {
@@ -468,13 +656,64 @@ public static class MapModCatalog
             rec.Recommendations.Add(Loc.T("If you have a free socket, Automation + Molten Shell absorbs 2500–3500 dmg with 23k+ armour.", "Если есть свободный сокет — связка Automation + Molten Shell поглотит 2500–3500 урона при 23k+ брони."));
         }
 
-        // Dangerous map & altar mods (ignore loot-only altar mods!)
         var badMapMods = rec.MapMods.Where(m => m.Risk >= ModRiskLevel.High).ToList();
-        var badAltarMods = rec.AltarMods.Where(m => m.Risk >= ModRiskLevel.High).ToList();
+        var badAltarMods = rec.AltarMods.Where(a => a.Risk >= ModRiskLevel.High).ToList();
         if (badMapMods.Count > 0)
             rec.VerdictLines.Add(Loc.T($"Dangerous map mods ({badMapMods.Count}): ", $"Опасные моды карты ({badMapMods.Count}): ") + string.Join("; ", badMapMods.Take(3).Select(m => m.Label)));
         if (badAltarMods.Count > 0)
             rec.VerdictLines.Add(Loc.T($"Dangerous altar mods ({badAltarMods.Count}): ", $"Опасные моды алтаря ({badAltarMods.Count}): ") + string.Join("; ", badAltarMods.Take(2).Select(m => m.Label)));
+    }
+
+    /// <summary>
+    /// Builds a 2-3 line compact summary for the corner Mini Overlay after death.
+    /// </summary>
+    public static List<string> BuildCompactSummaryLines(DeathRecord rec)
+    {
+        var lines = new List<string>();
+        if (rec == null) return lines;
+
+        if (rec.IsLagSuspected && !string.IsNullOrWhiteSpace(rec.LagReason))
+        {
+            lines.Add(Loc.T($"LAG/FREEZE: {rec.LagReason}", $"ЛАГ/ФРИЗ: {rec.LagReason}"));
+        }
+
+        var line1 = Loc.T(
+            $"{rec.CategoryLabel} (-{rec.LargestSingleHit}, {rec.LargestHitPct:F0}%) | {rec.TimeToDieSec:F2}s | {rec.LeagueMechanic}",
+            $"{rec.CategoryLabel} (-{rec.LargestSingleHit}, {rec.LargestHitPct:F0}%) | {rec.TimeToDieSec:F2}с | {rec.LeagueMechanic}");
+        lines.Add(line1);
+
+        var parts = new List<string>();
+        if (!rec.DefensesAtDeath.HasGuardSkill)
+            parts.Add(Loc.T("No Guard", "Нет Guard"));
+        if (rec.DefensesAtDeath.ActiveFlaskCount == 0)
+            parts.Add(Loc.T("0 Flasks", "0 фласок"));
+        if (rec.DefensesAtDeath.EnduranceCharges == 0)
+            parts.Add("0 End");
+        if (!rec.DefensesAtDeath.HasSentinelOfRadiance)
+            parts.Add(Loc.T("No Sentinel", "Нет Sentinel"));
+
+        var topDrop = rec.TimelineEvents.FirstOrDefault(e => e.SecondsBefore <= 2.0f &&
+            (e.Kind == TimelineEventKind.FlaskEnded || e.Kind == TimelineEventKind.DefenseLost));
+        if (topDrop != null)
+            parts.Add($"-{topDrop.SecondsBefore:F1}{Loc.T("s", "с")} {topDrop.ShortTag}");
+
+        if (parts.Count > 0)
+            lines.Add(Loc.T("Defenses: ", "Защиты: ") + string.Join(" | ", parts.Take(3)));
+
+        var killer = rec.CaughtAttackers.FirstOrDefault();
+        var badMod = rec.MapMods.FirstOrDefault(m => m.Risk >= ModRiskLevel.High);
+        if (killer != null)
+        {
+            var km = FormatMonsterMods(killer.AllMods.Count > 0 ? killer.AllMods : killer.DangerousMods, 3);
+            var kmStr = km.Count > 0 ? $" ({string.Join(", ", km)})" : "";
+            lines.Add(Loc.T("Mob: ", "Враг: ") + killer.MonsterName + kmStr);
+        }
+        else if (badMod != null)
+        {
+            lines.Add(Loc.T("Map: ", "Карта: ") + badMod.Label);
+        }
+
+        return lines;
     }
 
     public static string BuildClipboardReport(DeathRecord rec)
@@ -487,18 +726,37 @@ public static class MapModCatalog
         sb.AppendLine(Loc.T(
             $"Max Hit: -{rec.LargestSingleHit} ({rec.LargestHitPct:F0}%) | Time to die: {rec.TimeToDieSec:F2}s | ES left: {rec.RemainingEsAtDeath}",
             $"Макс. удар: -{rec.LargestSingleHit} ({rec.LargestHitPct:F0}%) | Время падения: {rec.TimeToDieSec:F2}с | Остаток ЭЩ: {rec.RemainingEsAtDeath}"));
+        if (rec.PeakLatencyMs > 0 || rec.MinFps > 0)
+            sb.AppendLine(Loc.T(
+                $"Perf: Peak Ping={rec.PeakLatencyMs}ms (Avg {rec.AvgLatencyMs}ms) | Min FPS={rec.MinFps:F0} | Max Gap={rec.MaxFrameGapMs:F0}ms | LagSuspected={rec.IsLagSuspected}",
+                $"Сеть/FPS: Пик пинга={rec.PeakLatencyMs}мс (ср. {rec.AvgLatencyMs}мс) | Мин. FPS={rec.MinFps:F0} | Макс. пауза={rec.MaxFrameGapMs:F0}мс | Лаг={rec.IsLagSuspected}"));
         if (rec.DefensesAtDeath.ResistsAvailable)
             sb.AppendLine(Loc.T(
                 $"Resists: F={rec.DefensesAtDeath.FireRes}% C={rec.DefensesAtDeath.ColdRes}% L={rec.DefensesAtDeath.LightRes}% Ch={rec.DefensesAtDeath.ChaosRes}%",
                 $"Резисты: F={rec.DefensesAtDeath.FireRes}% C={rec.DefensesAtDeath.ColdRes}% L={rec.DefensesAtDeath.LightRes}% Ch={rec.DefensesAtDeath.ChaosRes}%"));
         sb.AppendLine(Loc.T(
-            $"Defenses: Flasks={rec.DefensesAtDeath.ActiveFlaskCount}, End={rec.DefensesAtDeath.EnduranceCharges}, Rage={rec.DefensesAtDeath.Rage}, Sentinel={rec.DefensesAtDeath.HasSentinelOfRadiance}, AG nearby={rec.DefensesAtDeath.HasAnimateGuardianNearby}",
-            $"Защиты: Фласки={rec.DefensesAtDeath.ActiveFlaskCount}, End={rec.DefensesAtDeath.EnduranceCharges}, Rage={rec.DefensesAtDeath.Rage}, Sentinel={rec.DefensesAtDeath.HasSentinelOfRadiance}, AG рядом={rec.DefensesAtDeath.HasAnimateGuardianNearby}"));
+            $"Defenses: Flasks={rec.DefensesAtDeath.ActiveFlaskCount}, End={rec.DefensesAtDeath.EnduranceCharges}, Fortify={rec.DefensesAtDeath.HasFortify}, Elusive={rec.DefensesAtDeath.HasElusive}, Guard={rec.DefensesAtDeath.GuardSkillName}",
+            $"Защиты: Фласки={rec.DefensesAtDeath.ActiveFlaskCount}, End={rec.DefensesAtDeath.EnduranceCharges}, Fortify={rec.DefensesAtDeath.HasFortify}, Elusive={rec.DefensesAtDeath.HasElusive}, Guard={rec.DefensesAtDeath.GuardSkillName}"));
 
         if (rec.VerdictLines.Count > 0)
         {
             sb.AppendLine(Loc.T("\n--- SUMMARY ---", "\n--- ПРОСТОЙ РАЗБОР ---"));
             foreach (var v in rec.VerdictLines) sb.AppendLine("- " + v);
+        }
+        if (rec.TimelineEvents.Count > 0)
+        {
+            sb.AppendLine(Loc.T("\n--- FLASK & BUFF TIMELINE ---", "\n--- ТАЙМЛАЙН ФЛАСОК И БАФФОВ ---"));
+            foreach (var ev in rec.TimelineEvents)
+                sb.AppendLine($"- -{ev.SecondsBefore:F2}{Loc.T("s", "с")}: [{ev.ShortTag}] {ev.Description}");
+        }
+        if (rec.CaughtAttackers.Count > 0)
+        {
+            sb.AppendLine(Loc.T("\n--- ATTACKERS & RARE MODS ---", "\n--- АТАКУЮЩИЕ И МОДЫ РАРНИКОВ ---"));
+            foreach (var a in rec.CaughtAttackers)
+            {
+                var mods = FormatMonsterMods(a.AllMods.Count > 0 ? a.AllMods : a.DangerousMods, 8);
+                sb.AppendLine($"- [{a.Rarity}] {a.MonsterName} ({a.SkillName}, dist {a.Distance:F0}): {string.Join(", ", mods)}");
+            }
         }
         if (rec.Recommendations.Count > 0)
         {
@@ -592,8 +850,8 @@ public static class MapModCatalog
             $"Level: {xp.CurrentLevel} ({xp.CurrentLevelPct:F2}%) | Net XP/h: {xp.GetSessionNetPctPerHour():+0.0;-0.0;0.0}%/h | Lost XP on deaths: -{xp.XpToLevelPct(xp.SessionLostXp):F1}%",
             $"Уровень: {xp.CurrentLevel} ({xp.CurrentLevelPct:F2}%) | Net XP/ч: {xp.GetSessionNetPctPerHour():+0.0;-0.0;0.0}%/ч | Потеряно XP на смертях: -{xp.XpToLevelPct(xp.SessionLostXp):F1}%"));
         sb.AppendLine(Loc.T(
-            $"Total deaths: {deaths.Count} (Near-Death: {history.Count(x => x.IsNearDeath)})",
-            $"Всего смертей: {deaths.Count} (и Near-Death: {history.Count(x => x.IsNearDeath)})"));
+            $"Total deaths: {deaths.Count} (Lag suspected: {deaths.Count(d => d.IsLagSuspected)}, Near-Death: {history.Count(x => x.IsNearDeath)})",
+            $"Всего смертей: {deaths.Count} (из них лаг/фриз: {deaths.Count(d => d.IsLagSuspected)}, Near-Death: {history.Count(x => x.IsNearDeath)})"));
 
         if (deaths.Count == 0)
         {
@@ -610,7 +868,7 @@ public static class MapModCatalog
             sb.AppendLine($"- {g.Key}: {g.Count()}");
 
         sb.AppendLine(Loc.T("\n--- Top Dangerous Map Mods ---", "\n--- Топ опасных модов карт ---"));
-        foreach (var g in deaths.SelectMany(d => d.MapMods.Where(m => m.Risk >= ModRiskLevel.Medium))
+        foreach (var g in deaths.Where(d => !d.IsLagSuspected).SelectMany(d => d.MapMods.Where(m => m.Risk >= ModRiskLevel.Medium))
                      .GroupBy(m => m.Label.Split(':')[0]).OrderByDescending(g => g.Count()).Take(8))
             sb.AppendLine(Loc.T(
                 $"- {g.Key}: {g.Count()} deaths ({(float)g.Count() / deaths.Count * 100f:F0}%)",

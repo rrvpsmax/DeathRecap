@@ -20,12 +20,23 @@ public enum MapCraftVerdict
     BrickedCorrupted
 }
 
+public enum JuiceStrategy
+{
+    BalancedQuantPack = 0,
+    PackSizeFocus = 1,       // Expedition / Harvest
+    T17MoreScarabs = 2,      // T17 Scarab farm
+    T17MoreCurrency = 3,     // T17 Currency farm
+    T17MoreMaps = 4,         // T17 Map drop farm
+    CustomThresholds = 5
+}
+
 public class MapSafetyRule
 {
     public string Id { get; init; } = "";
     public string Name { get; init; } = "";
     public string NameRu { get; init; } = "";
     public ModRiskLevel Risk { get; init; } = ModRiskLevel.High;
+    public bool IsT17 { get; init; } = false;
     public string[] ItemTextMatchers { get; init; } = Array.Empty<string>();
     public string[] ItemTextMatchersRu { get; init; } = Array.Empty<string>();
     public string[] StatKeyMatchers { get; init; } = Array.Empty<string>();
@@ -39,11 +50,16 @@ public class CharacterMapProfile
 {
     public string CharacterName { get; set; } = "Default";
     public HashSet<string> BannedRuleIds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public HashSet<string> BannedT17RuleIds { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public int MaxHighRiskCombo { get; set; } = 2;
     public int MinItemQuantity { get; set; } = 0;
     public int MinPackSize { get; set; } = 0;
     public int JuicyMinQuantity { get; set; } = 100;
     public int JuicyMinPackSize { get; set; } = 30;
+    public int JuicyMinMoreScarabs { get; set; } = 100;
+    public int JuicyMinMoreCurrency { get; set; } = 100;
+    public int JuicyMinMoreMaps { get; set; } = 100;
+    public JuiceStrategy FarmStrategy { get; set; } = JuiceStrategy.BalancedQuantPack;
     public bool Require20Quality { get; set; } = true;
     public bool SuggestVaalOnSafe { get; set; } = false;
     public bool AutoBanFromDeaths { get; set; } = true;
@@ -59,14 +75,28 @@ public readonly struct RuleMortalityInfo
     public bool IsAutoBanned { get; init; }
 }
 
+public readonly struct RerollEstimate
+{
+    public float CleanChancePct { get; init; }
+    public float JuicyChancePct { get; init; }
+    public float AvgChaosClean { get; init; }
+    public float AvgChaosJuicy { get; init; }
+    public int BannedModCount { get; init; }
+}
+
 public class MapEvaluationResult
 {
     public MapCraftVerdict Verdict { get; set; } = MapCraftVerdict.Safe;
     public string MapName { get; set; } = "";
+    public bool IsT17Map { get; set; }
+    public int MapTier { get; set; }
     public string NextOrbHint { get; set; } = "READY";
     public string ShortBadge { get; set; } = "OK";
     public int Quantity { get; set; }
     public int PackSize { get; set; }
+    public int MoreScarabs { get; set; }
+    public int MoreCurrency { get; set; }
+    public int MoreMaps { get; set; }
     public int Quality { get; set; }
     public bool IsCorrupted { get; set; }
     public bool IsUnidentified { get; set; }
@@ -80,8 +110,18 @@ public static class MapCrafter
 {
     private static readonly Regex QuantRegex = new(@"(?:Item Quantity|Количество предметов):\s*\+?(\d+)%", RegexOptions.IgnoreCase | RegexOptions.Compiled);
     private static readonly Regex PackRegex = new(@"(?:Monster Pack Size|Размер групп монстров):\s*\+?(\d+)%", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex MoreScarabsRegex = new(@"(?:More Scarabs|Больше скарабеев|скарабеев):\s*\+?(\d+)%|(\d+)%\s+(?:more Scarabs|больше скарабеев)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex MoreCurrencyRegex = new(@"(?:More Currency|Больше валюты|валюты):\s*\+?(\d+)%|(\d+)%\s+(?:more Currency|больше валюты)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+    private static readonly Regex MoreMapsRegex = new(@"(?:More Maps|Больше карт):\s*\+?(\d+)%|(\d+)%\s+(?:more Maps|больше карт)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    public static readonly MapSafetyRule[] Rules =
+    private static readonly string[] T17BaseNames =
+    {
+        "Abomination", "Citadel", "Fortress", "Sanctuary", "Ziggurat",
+        "Мерзость", "Цитадель", "Крепость", "Святилище", "Зиккурат",
+        "Nightmare"
+    };
+
+    public static readonly MapSafetyRule[] StandardRules =
     {
         new() { Id = "ele_reflect", Name = "Elemental Reflect", NameRu = "Отражение урона от стихий", Risk = ModRiskLevel.Critical,
             ItemTextMatchers = new[] { "reflect", "elemental damage" }, ItemTextMatchersRu = new[] { "отража", "урона от стихий" }, StatKeyMatchers = new[] { "elemental_reflect" }, RegexToken = "tal d", RegexTokenRu = "урона от стих" },
@@ -157,11 +197,71 @@ public static class MapCrafter
             ItemTextMatchers = new[] { "exposure" }, ItemTextMatchersRu = new[] { "восприимчивость" }, StatKeyMatchers = new[] { "exposure" }, RegexToken = "expos", RegexTokenRu = "восприимчив" },
     };
 
+    public static readonly MapSafetyRule[] T17Rules =
+    {
+        new() { Id = "t17_shaper_touched", IsT17 = true, Name = "[T17] Shaper-Touched Rares", NameRu = "[T17] Редкие под касанием Создателя", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "shaper-touched" }, ItemTextMatchersRu = new[] { "касания создателя" }, StatKeyMatchers = new[] { "shaper_touched" }, RegexToken = "shaper-t", RegexTokenRu = "касания соз" },
+        new() { Id = "t17_sawblades", IsT17 = true, Name = "[T17] Bloodstained Sawblades", NameRu = "[T17] Окровавленные пилы", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "sawblades" }, ItemTextMatchersRu = new[] { "окровавленные пилы" }, StatKeyMatchers = new[] { "sawblade" }, RegexToken = "sawbl", RegexTokenRu = "окровавл" },
+        new() { Id = "t17_drowning", IsT17 = true, Name = "[T17] Drowning Orbs", NameRu = "[T17] Утопляющие сферы", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "drowning orbs" }, ItemTextMatchersRu = new[] { "утопляющие сферы" }, StatKeyMatchers = new[] { "drowning" }, RegexToken = "drown", RegexTokenRu = "утопля" },
+        new() { Id = "t17_volatile_cores", IsT17 = true, Name = "[T17] Volatile Cores on Rare death", NameRu = "[T17] Volatile Cores от редких мобов", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "volatile cores" }, ItemTextMatchersRu = new[] { "летучих ядер" }, StatKeyMatchers = new[] { "volatile_core" }, RegexToken = "volatile", RegexTokenRu = "летучих яд" },
+        new() { Id = "t17_petrification", IsT17 = true, Name = "[T17] Petrification Statues", NameRu = "[T17] Статуи окаменения", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "petrification statues" }, ItemTextMatchersRu = new[] { "окаменения" }, StatKeyMatchers = new[] { "petrif" }, RegexToken = "petrif", RegexTokenRu = "окаменен" },
+        new() { Id = "t17_awakener_desolation", IsT17 = true, Name = "[T17] Awakener's Desolation", NameRu = "[T17] Запустение Пробудителя", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "awakener", "desolation" }, ItemTextMatchersRu = new[] { "запустени", "пробудител" }, StatKeyMatchers = new[] { "awakener" }, RegexToken = "desolat", RegexTokenRu = "запустени" },
+        new() { Id = "t17_marked_for_death", IsT17 = true, Name = "[T17] Marked for Death", NameRu = "[T17] Метка смерти (+50% урона, нет регена)", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "marked for death" }, ItemTextMatchersRu = new[] { "меткой смерти" }, StatKeyMatchers = new[] { "marked_for_death" }, RegexToken = "marked for", RegexTokenRu = "меткой смерт" },
+        new() { Id = "t17_action_speed", IsT17 = true, Name = "[T17] Reduced Action Speed per skill", NameRu = "[T17] Снижение скорости действий", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "reduced action speed" }, ItemTextMatchersRu = new[] { "скорость действий" }, StatKeyMatchers = new[] { "action_speed" }, RegexToken = "action sp", RegexTokenRu = "скорость дейст" },
+        new() { Id = "t17_less_aoe", IsT17 = true, Name = "[T17] Players have Less AoE", NameRu = "[T17] Меньше области действия игрока", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "players have", "less area of effect" }, ItemTextMatchersRu = new[] { "игроков", "меньше области действия" }, StatKeyMatchers = new[] { "player_less_area" }, RegexToken = "less area", RegexTokenRu = "меньше област" },
+        new() { Id = "t17_less_cdr", IsT17 = true, Name = "[T17] Less Cooldown Recovery", NameRu = "[T17] Снижение перезарядки умений", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "less cooldown recovery" }, ItemTextMatchersRu = new[] { "скорость перезарядки" }, StatKeyMatchers = new[] { "cooldown_recovery" }, RegexToken = "cooldown", RegexTokenRu = "перезаряд" },
+        new() { Id = "t17_remove_5pct", IsT17 = true, Name = "[T17] Remove 5% Life/ES on hit", NameRu = "[T17] Снимают 5% ХП/ЭЩ при ударе", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "remove 5% of life" }, ItemTextMatchersRu = new[] { "удаляют 5%" }, StatKeyMatchers = new[] { "remove_life_and_es" }, RegexToken = "remove 5%", RegexTokenRu = "удаляют 5%" },
+        new() { Id = "t17_no_dmg_3s", IsT17 = true, Name = "[T17] Deal No Damage 3s / 10s", NameRu = "[T17] Нет урона 3 сек из 10", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "deal no damage for 3" }, ItemTextMatchersRu = new[] { "не наносят урона в течение 3" }, StatKeyMatchers = new[] { "no_damage_3_seconds" }, RegexToken = "3 out of", RegexTokenRu = "в течение 3" },
+        new() { Id = "t17_less_defences", IsT17 = true, Name = "[T17] Players have Less Defences", NameRu = "[T17] Снижены все защиты игрока", Risk = ModRiskLevel.Critical,
+            ItemTextMatchers = new[] { "less defences" }, ItemTextMatchersRu = new[] { "меньше защит" }, StatKeyMatchers = new[] { "less_defences" }, RegexToken = "less defen", RegexTokenRu = "меньше защит" },
+        new() { Id = "t17_tentacles", IsT17 = true, Name = "[T17] Unstable Tentacle Fiends", NameRu = "[T17] Нестабильные щупальца", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "tentacle fiends" }, ItemTextMatchersRu = new[] { "щупал" }, StatKeyMatchers = new[] { "tentacle" }, RegexToken = "tentacl", RegexTokenRu = "щупал" },
+        new() { Id = "t17_exarch_runes", IsT17 = true, Name = "[T17] Searing Exarch Runes", NameRu = "[T17] Руны Пылающего экзарха", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "runes of the searing exarch" }, ItemTextMatchersRu = new[] { "руны", "экзарх" }, StatKeyMatchers = new[] { "searing_exarch_rune" }, RegexToken = "runes of", RegexTokenRu = "руны" },
+        new() { Id = "t17_maven", IsT17 = true, Name = "[T17] Maven Interferes", NameRu = "[T17] Вмешательство Мейвен", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "maven interferes" }, ItemTextMatchersRu = new[] { "мейвен вмешивается" }, StatKeyMatchers = new[] { "maven_interfere" }, RegexToken = "maven", RegexTokenRu = "мейвен" },
+        new() { Id = "t17_union_souls", IsT17 = true, Name = "[T17] Union of Souls", NameRu = "[T17] Союз душ", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "union of souls" }, ItemTextMatchersRu = new[] { "союз душ" }, StatKeyMatchers = new[] { "union_of_souls" }, RegexToken = "union of", RegexTokenRu = "союз душ" },
+        new() { Id = "t17_monster_suppress", IsT17 = true, Name = "[T17] Monsters +100% Suppress", NameRu = "[T17] Монстры подавляют 100% чар", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "monsters have +100%", "suppress" }, ItemTextMatchersRu = new[] { "монстры", "подавить", "чар" }, StatKeyMatchers = new[] { "monster_suppress" }, RegexToken = "100% ch", RegexTokenRu = "100% шанс под" },
+        new() { Id = "t17_extra_rare_mods", IsT17 = true, Name = "[T17] Rare Monsters +2 Modifiers", NameRu = "[T17] У редких монстров +2 мода", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "rare monsters each have", "additional modifier" }, ItemTextMatchersRu = new[] { "редкие монстры", "дополнительных свойств" }, StatKeyMatchers = new[] { "additional_rare_mod" }, RegexToken = "each have", RegexTokenRu = "дополнительных св" },
+        new() { Id = "t17_random_ele", IsT17 = true, Name = "[T17] Extra Random Element (180%+)", NameRu = "[T17] Доп. урон случайной стихией", Risk = ModRiskLevel.High,
+            ItemTextMatchers = new[] { "physical damage as extra damage of a random element" }, ItemTextMatchersRu = new[] { "случайной стихии" }, StatKeyMatchers = new[] { "physical_as_extra_random" }, RegexToken = "random ele", RegexTokenRu = "случайной стих" },
+    };
+
+    public static readonly MapSafetyRule[] Rules = StandardRules.Concat(T17Rules).ToArray();
+
     public static bool IsMapEntity(Entity entity)
     {
         if (entity == null || !entity.IsValid) return false;
         var path = entity.Path ?? entity.Metadata ?? "";
         return path.Contains("Metadata/Items/Maps/", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static bool IsT17MapEntity(Entity entity, string baseName = null)
+    {
+        if (entity == null || !entity.IsValid) return false;
+        int tier = SafeExileApi.GetMapTier(entity);
+        if (tier >= 17) return true;
+        var path = entity.Path ?? entity.Metadata ?? "";
+        if (path.Contains("Tier17", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains("Nightmare", StringComparison.OrdinalIgnoreCase) ||
+            path.Contains("UberMap", StringComparison.OrdinalIgnoreCase))
+            return true;
+        var name = baseName ?? entity.RenderName ?? "";
+        return T17BaseNames.Any(t => name.Contains(t, StringComparison.OrdinalIgnoreCase));
     }
 
     public static void ApplyPresetGuardianBlock(CharacterMapProfile profile)
@@ -170,6 +270,7 @@ public static class MapCrafter
         foreach (var id in new[] { "ele_reflect", "no_regen", "cannot_leech", "minus_max_res", "less_block", "less_recovery", "steal_charges", "ele_pen" })
             profile.BannedRuleIds.Add(id);
         profile.MaxHighRiskCombo = 2;
+        ApplyDefaultT17Bans(profile);
     }
 
     public static void ApplyPresetStrictXpPush(CharacterMapProfile profile)
@@ -180,14 +281,86 @@ public static class MapCrafter
         profile.MaxHighRiskCombo = 1;
     }
 
+    public static void ApplyDefaultT17Bans(CharacterMapProfile profile)
+    {
+        profile.BannedT17RuleIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (profile.BannedT17RuleIds.Count == 0)
+        {
+            foreach (var id in new[]
+            {
+                "t17_drowning", "t17_sawblades", "t17_volatile_cores", "t17_petrification",
+                "t17_awakener_desolation", "t17_marked_for_death", "t17_action_speed",
+                "t17_remove_5pct", "t17_no_dmg_3s", "t17_less_defences"
+            })
+                profile.BannedT17RuleIds.Add(id);
+        }
+    }
+
+    public static void ApplyJuiceStrategyPreset(CharacterMapProfile profile, JuiceStrategy strategy)
+    {
+        profile.FarmStrategy = strategy;
+        switch (strategy)
+        {
+            case JuiceStrategy.BalancedQuantPack:
+                profile.JuicyMinQuantity = 100;
+                profile.JuicyMinPackSize = 30;
+                break;
+            case JuiceStrategy.PackSizeFocus:
+                profile.MinPackSize = 25;
+                profile.JuicyMinQuantity = 0;
+                profile.JuicyMinPackSize = 35;
+                break;
+            case JuiceStrategy.T17MoreScarabs:
+                profile.JuicyMinMoreScarabs = 110;
+                break;
+            case JuiceStrategy.T17MoreCurrency:
+                profile.JuicyMinMoreCurrency = 110;
+                break;
+            case JuiceStrategy.T17MoreMaps:
+                profile.JuicyMinMoreMaps = 110;
+                break;
+        }
+    }
+
+    public static string GetStrategyLabel(JuiceStrategy strategy) => strategy switch
+    {
+        JuiceStrategy.BalancedQuantPack => Loc.T("Balanced (Quant / Pack)", "Баланс (Quant / Pack)"),
+        JuiceStrategy.PackSizeFocus => Loc.T("Pack Size (Expedition / Harvest)", "Pack Size (Экспедиция / Жатва)"),
+        JuiceStrategy.T17MoreScarabs => Loc.T("T17: More Scarabs", "T17: Больше скарабеев"),
+        JuiceStrategy.T17MoreCurrency => Loc.T("T17: More Currency", "T17: Больше валюты"),
+        JuiceStrategy.T17MoreMaps => Loc.T("T17: More Maps", "T17: Больше карт"),
+        _ => Loc.T("Custom Thresholds", "Свои пороги")
+    };
+
+    public static bool IsRuleBanned(CharacterMapProfile profile, MapSafetyRule rule)
+    {
+        if (profile == null || rule == null) return false;
+        if (rule.IsT17)
+            return profile.BannedT17RuleIds != null && profile.BannedT17RuleIds.Contains(rule.Id);
+        return profile.BannedRuleIds != null && profile.BannedRuleIds.Contains(rule.Id);
+    }
+
+    public static void SetRuleBanned(CharacterMapProfile profile, MapSafetyRule rule, bool banned)
+    {
+        if (profile == null || rule == null) return;
+        var set = rule.IsT17
+            ? (profile.BannedT17RuleIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase))
+            : (profile.BannedRuleIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase));
+        if (banned) set.Add(rule.Id);
+        else set.Remove(rule.Id);
+    }
+
     public static int SyncBannedFromDeaths(CharacterMapProfile profile, Dictionary<string, int> mapModDeathCounts, int minDeaths)
     {
         int added = 0;
         foreach (var rule in Rules)
         {
             var m = EvaluateRuleMortality(rule, profile, mapModDeathCounts, minDeaths, ignoreAutoBanToggle: true);
-            if (m.IsAutoBanned && profile.BannedRuleIds.Add(rule.Id))
+            if (m.IsAutoBanned && !IsRuleBanned(profile, rule))
+            {
+                SetRuleBanned(profile, rule, true);
                 added++;
+            }
         }
         return added;
     }
@@ -250,11 +423,62 @@ public static class MapCrafter
         return Loc.IsRu ? $" (смертей: {m.Deaths})" : $" (died {m.Deaths}x)";
     }
 
+    /// <summary>
+    /// Statistical estimator of expected Chaos Orbs needed to roll a clean / juicy map
+    /// based on banned mod count and target Juice strategy thresholds.
+    /// </summary>
+    public static RerollEstimate EstimateRerollCost(CharacterMapProfile profile, bool isT17Mode, Dictionary<string, int> mapModDeathCounts, int minDeathsForAutoBan)
+    {
+        var activePool = isT17Mode ? Rules : StandardRules;
+        int totalPoolSize = isT17Mode ? 78 : 56; // approx distinct affix families in T17 / T16
+        int avgModsPerRare = isT17Mode ? 6 : 5;
+
+        int bannedCount = 0;
+        foreach (var r in activePool)
+        {
+            bool banned = IsRuleBanned(profile, r) ||
+                          EvaluateRuleMortality(r, profile, mapModDeathCounts, minDeathsForAutoBan).IsAutoBanned;
+            if (banned) bannedCount++;
+        }
+
+        // Approximate probability that none of avgModsPerRare hits a banned family
+        double pClean = 1.0;
+        int remainingTotal = totalPoolSize;
+        int remainingSafe = Math.Max(1, totalPoolSize - bannedCount);
+        for (int i = 0; i < avgModsPerRare; i++)
+        {
+            pClean *= (double)Math.Max(0, remainingSafe - i) / Math.Max(1, remainingTotal - i);
+        }
+        pClean = Math.Clamp(pClean, 0.005, 0.99);
+
+        // Additional multiplier for reaching Juicy strategy thresholds
+        double juiceFactor = profile.FarmStrategy switch
+        {
+            JuiceStrategy.PackSizeFocus => profile.JuicyMinPackSize >= 35 ? 0.28 : 0.48,
+            JuiceStrategy.T17MoreScarabs => profile.JuicyMinMoreScarabs >= 140 ? 0.14 : (profile.JuicyMinMoreScarabs >= 100 ? 0.28 : 0.45),
+            JuiceStrategy.T17MoreCurrency => profile.JuicyMinMoreCurrency >= 140 ? 0.14 : (profile.JuicyMinMoreCurrency >= 100 ? 0.28 : 0.45),
+            JuiceStrategy.T17MoreMaps => profile.JuicyMinMoreMaps >= 140 ? 0.16 : (profile.JuicyMinMoreMaps >= 100 ? 0.30 : 0.48),
+            _ => (profile.JuicyMinQuantity >= 100 || profile.JuicyMinPackSize >= 30) ? 0.38 : 0.65
+        };
+
+        double pJuicy = Math.Clamp(pClean * juiceFactor, 0.002, pClean);
+
+        return new RerollEstimate
+        {
+            CleanChancePct = (float)(pClean * 100.0),
+            JuicyChancePct = (float)(pJuicy * 100.0),
+            AvgChaosClean = (float)(1.0 / pClean),
+            AvgChaosJuicy = (float)(1.0 / pJuicy),
+            BannedModCount = bannedCount
+        };
+    }
+
     public static MapEvaluationResult EvaluateMapItem(Entity mapEntity, CharacterMapProfile profile, Dictionary<string, int> mapModDeathCounts, int minDeathsForAutoBan)
     {
         var res = new MapEvaluationResult
         {
-            MapName = string.IsNullOrWhiteSpace(mapEntity.RenderName) ? "Map" : mapEntity.RenderName
+            MapName = string.IsNullOrWhiteSpace(mapEntity.RenderName) ? "Map" : mapEntity.RenderName,
+            MapTier = SafeExileApi.GetMapTier(mapEntity)
         };
 
         try
@@ -265,6 +489,8 @@ public static class MapCrafter
                 if (!string.IsNullOrWhiteSpace(baseComp.Name)) res.MapName = baseComp.Name;
                 res.IsCorrupted = baseComp.isCorrupted;
             }
+
+            res.IsT17Map = IsT17MapEntity(mapEntity, res.MapName);
 
             var qualComp = mapEntity.GetComponent<Quality>();
             if (qualComp != null) res.Quality = qualComp.ItemQuality;
@@ -286,7 +512,6 @@ public static class MapCrafter
                 return res;
             }
 
-            // White (Normal) map -> Needs Chisel / Alchemy
             if (res.Rarity == ItemRarity.Normal)
             {
                 res.Verdict = MapCraftVerdict.NeedsPrep;
@@ -320,15 +545,25 @@ public static class MapCrafter
                 }
             }
 
-            // Parse Quantity & Pack Size
+            // Parse Quantity, Pack Size & T17 More Scarabs / More Currency / More Maps
             foreach (var l in lines)
             {
                 var mq = QuantRegex.Match(l);
                 if (mq.Success && int.TryParse(mq.Groups[1].Value, out var q))
                     res.Quantity = Math.Max(res.Quantity, q);
+
                 var mp = PackRegex.Match(l);
                 if (mp.Success && int.TryParse(mp.Groups[1].Value, out var ps))
                     res.PackSize = Math.Max(res.PackSize, ps);
+
+                int ms = ExtractRegexInt(MoreScarabsRegex, l);
+                if (ms > 0) { res.MoreScarabs = Math.Max(res.MoreScarabs, ms); res.IsT17Map = true; }
+
+                int mc = ExtractRegexInt(MoreCurrencyRegex, l);
+                if (mc > 0) { res.MoreCurrency = Math.Max(res.MoreCurrency, mc); res.IsT17Map = true; }
+
+                int mm = ExtractRegexInt(MoreMapsRegex, l);
+                if (mm > 0) { res.MoreMaps = Math.Max(res.MoreMaps, mm); res.IsT17Map = true; }
             }
 
             var matchedRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -346,7 +581,7 @@ public static class MapCrafter
 
                     matchedRules.Add(rule.Id);
                     var mortality = EvaluateRuleMortality(rule, profile, mapModDeathCounts, minDeathsForAutoBan);
-                    bool isManuallyBanned = profile.BannedRuleIds.Contains(rule.Id);
+                    bool isManuallyBanned = IsRuleBanned(profile, rule);
                     bool isAutoBanned = mortality.IsAutoBanned;
 
                     if (rule.Risk >= ModRiskLevel.High)
@@ -383,15 +618,16 @@ public static class MapCrafter
                 else
                 {
                     res.Verdict = MapCraftVerdict.DangerReroll;
-                    res.NextOrbHint = res.Rarity == ItemRarity.Magic
-                        ? Loc.T("SCOUR + ALCH", "СФЕРА ОЧИЩЕНИЯ + АЛХИМИИ")
-                        : Loc.T("CHAOS ORB (or SCOUR+ALCH)", "СФЕРА ХАОСА (или ОЧИЩЕНИЕ+АЛХИМИЯ)");
+                    res.NextOrbHint = res.IsT17Map
+                        ? Loc.T("CHAOS ORB (T17 reroll)", "СФЕРА ХАОСА (реролл T17)")
+                        : (res.Rarity == ItemRarity.Magic
+                            ? Loc.T("SCOUR + ALCH", "СФЕРА ОЧИЩЕНИЯ + АЛХИМИИ")
+                            : Loc.T("CHAOS ORB (or SCOUR+ALCH)", "СФЕРА ХАОСА (или ОЧИЩЕНИЕ+АЛХИМИЯ)"));
                     res.ShortBadge = "X";
                 }
                 return res;
             }
 
-            // Magic map without banned mods -> upgrade to Rare
             if (res.Rarity == ItemRarity.Magic && !res.IsCorrupted)
             {
                 res.Verdict = MapCraftVerdict.NeedsPrep;
@@ -424,23 +660,22 @@ public static class MapCrafter
                 return res;
             }
 
-            bool isJuicy = (profile.JuicyMinQuantity > 0 && res.Quantity >= profile.JuicyMinQuantity) ||
-                           (profile.JuicyMinPackSize > 0 && res.PackSize >= profile.JuicyMinPackSize);
+            var (isJuicy, juicyBadge, juicyReason) = EvaluateJuicyByStrategy(res, profile);
             if (isJuicy)
             {
                 res.Verdict = MapCraftVerdict.Juicy;
-                res.NextOrbHint = (!res.IsCorrupted && profile.SuggestVaalOnSafe)
-                    ? Loc.T("JUICY! VAAL or RUN WITH SCARABS", "ЖИРНАЯ! ВААЛ или СО СКАРАБЕЯМИ")
-                    : Loc.T("JUICY! SAVE FOR SCARABS", "ЖИРНАЯ! ОСТАВЬ ПОД СКАРАБЕИ");
-                res.ShortBadge = "BIG";
+                res.NextOrbHint = (!res.IsCorrupted && !res.IsT17Map && profile.SuggestVaalOnSafe)
+                    ? Loc.T($"JUICY ({juicyReason})! VAAL or RUN", $"ЖИРНАЯ ({juicyReason})! ВААЛ или БЕЖАТЬ")
+                    : Loc.T($"JUICY ({juicyReason})! SAVE FOR SCARABS", $"ЖИРНАЯ ({juicyReason})! ПОД СКАРАБЕИ");
+                res.ShortBadge = juicyBadge;
             }
             else
             {
                 res.Verdict = MapCraftVerdict.Safe;
-                res.NextOrbHint = (!res.IsCorrupted && profile.SuggestVaalOnSafe)
+                res.NextOrbHint = (!res.IsCorrupted && !res.IsT17Map && profile.SuggestVaalOnSafe)
                     ? Loc.T("SAFE -> VAAL ORB", "БЕЗОПАСНА -> СФЕРА ВААЛ")
                     : Loc.T("READY TO RUN", "ГОТОВА К ЗАБЕГУ");
-                res.ShortBadge = "OK";
+                res.ShortBadge = res.IsT17Map ? "T17" : "OK";
             }
         }
         catch { /* safe ignore */ }
@@ -448,19 +683,75 @@ public static class MapCrafter
         return res;
     }
 
+    private static (bool IsJuicy, string Badge, string Reason) EvaluateJuicyByStrategy(MapEvaluationResult res, CharacterMapProfile profile)
+    {
+        switch (profile.FarmStrategy)
+        {
+            case JuiceStrategy.PackSizeFocus:
+                if (profile.JuicyMinPackSize > 0 && res.PackSize >= profile.JuicyMinPackSize)
+                    return (true, "PK+", $"Pack +{res.PackSize}%");
+                return (false, "", "");
+
+            case JuiceStrategy.T17MoreScarabs:
+                if (profile.JuicyMinMoreScarabs > 0 && res.MoreScarabs >= profile.JuicyMinMoreScarabs)
+                    return (true, "SCR", $"Scarabs +{res.MoreScarabs}%");
+                return (false, "", "");
+
+            case JuiceStrategy.T17MoreCurrency:
+                if (profile.JuicyMinMoreCurrency > 0 && res.MoreCurrency >= profile.JuicyMinMoreCurrency)
+                    return (true, "CUR", $"Currency +{res.MoreCurrency}%");
+                return (false, "", "");
+
+            case JuiceStrategy.T17MoreMaps:
+                if (profile.JuicyMinMoreMaps > 0 && res.MoreMaps >= profile.JuicyMinMoreMaps)
+                    return (true, "MAP", $"Maps +{res.MoreMaps}%");
+                return (false, "", "");
+
+            default:
+                if (res.IsT17Map)
+                {
+                    if (profile.JuicyMinMoreScarabs > 0 && res.MoreScarabs >= profile.JuicyMinMoreScarabs)
+                        return (true, "SCR", $"Scarabs +{res.MoreScarabs}%");
+                    if (profile.JuicyMinMoreCurrency > 0 && res.MoreCurrency >= profile.JuicyMinMoreCurrency)
+                        return (true, "CUR", $"Currency +{res.MoreCurrency}%");
+                    if (profile.JuicyMinMoreMaps > 0 && res.MoreMaps >= profile.JuicyMinMoreMaps)
+                        return (true, "MAP", $"Maps +{res.MoreMaps}%");
+                }
+                if (profile.JuicyMinQuantity > 0 && res.Quantity >= profile.JuicyMinQuantity)
+                    return (true, "BIG", $"Q+{res.Quantity}%");
+                if (profile.JuicyMinPackSize > 0 && res.PackSize >= profile.JuicyMinPackSize)
+                    return (true, "BIG", $"P+{res.PackSize}%");
+                return (false, "", "");
+        }
+    }
+
+    private static int ExtractRegexInt(Regex rx, string text)
+    {
+        var m = rx.Match(text);
+        if (!m.Success) return 0;
+        for (int g = 1; g < m.Groups.Count; g++)
+        {
+            if (m.Groups[g].Success && int.TryParse(m.Groups[g].Value, out var val))
+                return val;
+        }
+        return 0;
+    }
+
     public static string BuildCraftRegex(
         CharacterMapProfile profile,
         Dictionary<string, int> mapModDeathCounts = null,
         int minDeathsForAutoBan = 2,
+        bool t17Mode = false,
         int maxLen = 250)
     {
         var tokens = new List<string>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         bool useRuRegex = Loc.IsGameClientRu;
-        foreach (var r in Rules)
+        var sourceRules = t17Mode ? T17Rules.Concat(StandardRules) : StandardRules;
+        foreach (var r in sourceRules)
         {
-            bool isBanned = profile.BannedRuleIds.Contains(r.Id);
+            bool isBanned = IsRuleBanned(profile, r);
             if (!isBanned && mapModDeathCounts != null)
                 isBanned = EvaluateRuleMortality(r, profile, mapModDeathCounts, minDeathsForAutoBan).IsAutoBanned;
             if (!isBanned) continue;
@@ -486,11 +777,18 @@ public static class MapCrafter
             parts.Add(sb.ToString());
         }
 
-        if (profile.MinItemQuantity >= 50 && profile.MinItemQuantity <= 140)
+        if (!t17Mode && profile.MinItemQuantity >= 50 && profile.MinItemQuantity <= 140)
             parts.Add(BuildMinPercentRegex(useRuRegex ? "во пр" : "m q", profile.MinItemQuantity));
 
         if (profile.MinPackSize >= 20 && profile.MinPackSize <= 60)
             parts.Add(BuildMinPercentRegex(useRuRegex ? "р груп" : "iz", profile.MinPackSize));
+
+        if (t17Mode && profile.FarmStrategy == JuiceStrategy.T17MoreScarabs && profile.JuicyMinMoreScarabs >= 50)
+            parts.Add(BuildMinPercentRegex(useRuRegex ? "скараб" : "scarab", Math.Min(190, profile.JuicyMinMoreScarabs)));
+        else if (t17Mode && profile.FarmStrategy == JuiceStrategy.T17MoreCurrency && profile.JuicyMinMoreCurrency >= 50)
+            parts.Add(BuildMinPercentRegex(useRuRegex ? "валют" : "curren", Math.Min(190, profile.JuicyMinMoreCurrency)));
+        else if (t17Mode && profile.FarmStrategy == JuiceStrategy.T17MoreMaps && profile.JuicyMinMoreMaps >= 50)
+            parts.Add(BuildMinPercentRegex(useRuRegex ? "карт" : "more m", Math.Min(190, profile.JuicyMinMoreMaps)));
 
         var full = string.Join(" ", parts);
         return full.Length > maxLen ? full[..maxLen] : full;
@@ -501,10 +799,10 @@ public static class MapCrafter
         int tens = (minVal / 10) * 10;
         if (tens >= 100)
         {
-            int d = (tens - 100) / 10;
+            int d = Math.Clamp((tens - 100) / 10, 0, 9);
             return $"\"{keyPrefix}.*1[{d}-9]\\d%\"";
         }
-        int startDigit = tens / 10;
+        int startDigit = Math.Clamp(tens / 10, 1, 9);
         return $"\"{keyPrefix}.*([{startDigit}-9]\\d|1\\d\\d)%\"";
     }
 }
