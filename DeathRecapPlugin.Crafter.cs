@@ -526,8 +526,10 @@ public partial class DeathRecapPlugin
             if (ImGui.Button(Loc.T("Reset Harvest Defaults", "Сброс Рощи по умолч.")))
             {
                 _mapProfile.SacredFloraJackpotIds = SacredFloraHelper.GetDefaultJackpotIds();
+                _mapProfile.SacredFloraRequireT3Combo = true;
+                _mapProfile.SacredFloraProfileVersion = SacredFloraHelper.CurrentProfileVersion;
                 SaveCharacterMapProfile();
-                ShowToast(Loc.T("Harvest jackpot mods reset to defaults!", "Моды Рощи сброшены по умолчанию!"));
+                ShowToast(Loc.T("Harvest combo table reset to 3.30 defaults!", "Таблица комбо Рощи 3.30 сброшена по умолчанию!"));
             }
 
             bool floraOn = Settings.ShowSacredFloraScanner.Value;
@@ -535,18 +537,35 @@ public partial class DeathRecapPlugin
                 Settings.ShowSacredFloraScanner.Value = floraOn;
             ImGui.SameLine();
             bool floraSnd = Settings.SacredFloraJackpotSound.Value;
-            if (ImGui.Checkbox(Loc.T("STOP-SAFE chime on Jackpot", "Звук колокольчика при дорогом моде"), ref floraSnd))
+            if (ImGui.Checkbox(Loc.T("STOP-SAFE chime on Jackpot", "Звук колокольчика при комбо"), ref floraSnd))
                 Settings.SacredFloraJackpotSound.Value = floraSnd;
 
-            ImGui.TextColored(ColGold, Loc.T(
-                "Check the mods you want to highlight as GOLD [STOP! JACKPOT] while rolling Sacred Flora bushes:",
-                "Отметь галочками моды, на которых куст подсветится ЗОЛОТОМ [СТОП! ДОРОГОЙ] и звякнет колокольчик:"));
+            bool reqCombo = _mapProfile.SacredFloraRequireT3Combo;
+            if (ImGui.Checkbox(Loc.T("GOLD only on Rare T3 + Synergy Combo (#1..#6, recommended)", "ЗОЛОТО только при комбо Редкие T3 + парный мод (#1–#6, рекоменд.)"), ref reqCombo))
+            {
+                _mapProfile.SacredFloraRequireT3Combo = reqCombo;
+                SaveCharacterMapProfile();
+            }
+
+            ImGui.TextColored(ColGold, reqCombo
+                ? Loc.T(
+                    "GOLD [STOP! #1..#6] triggers ONLY when 'Additional Rare Tier 3 Fauna' rolls TOGETHER with any checked partner below:",
+                    "ЗОЛОТО [СТОП! #1..#6] срабатывает ТОЛЬКО когда «Доп. редкие T3» выпали ВМЕСТЕ с любым отмеченным модом ниже (от лучшего к худшему):")
+                : Loc.T(
+                    "Single-mod mode: any checked mod highlights as GOLD [STOP! JACKPOT]:",
+                    "Режим одиночных модов: любой отмеченный мод подсветится ЗОЛОТОМ [СТОП! ДОРОГОЙ]:"));
             ImGui.Separator();
 
             ImGui.BeginChild("##SacredFloraRulesScroll", new Vector2(0, 0));
             ImGui.Columns(2, "##FloraCols", false);
             foreach (var rule in SacredFloraHelper.Rules)
             {
+                if (reqCombo && rule.Id == SacredFloraHelper.ExtraT3Id)
+                {
+                    ImGui.TextColored(ColCyan, Esc(rule.DisplayName));
+                    ImGui.NextColumn();
+                    continue;
+                }
                 bool isTarget = _mapProfile.SacredFloraJackpotIds.Contains(rule.Id);
                 ImGui.PushStyleColor(ImGuiCol.Text, isTarget ? ColGold : ColGray);
                 if (ImGui.Checkbox($"{rule.DisplayName}##flora_{rule.Id}", ref isTarget))

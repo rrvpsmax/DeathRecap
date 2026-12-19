@@ -98,6 +98,9 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
     private bool _everSawAg;
     private bool _everSawSentinel;
+    private double _lastMinionScanTime;
+    private bool _cachedHasAg;
+    private bool _cachedHasSentinel;
     private readonly List<string> _liveSafetyWarnings = new();
 
     private static readonly Vector4 ColRed = new(1f, 0.32f, 0.32f, 1f);
@@ -147,6 +150,9 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         _hitAttackerBuffer.Clear();
         _liveSafetyWarnings.Clear();
         _activeBombs.Clear();
+        _cachedHasAg = false;
+        _cachedHasSentinel = false;
+        _lastMinionScanTime = 0;
         _wasAlive = false;
         _recordedCurrentDeath = false;
         _lastGameTimeSec = 0;
@@ -575,7 +581,16 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
 
     private void LoadCharacterMapProfile(string charName)
     {
-        _activeCharName = string.IsNullOrWhiteSpace(charName) ? "Default" : charName;
+        var nextChar = string.IsNullOrWhiteSpace(charName) ? "Default" : charName;
+        if (!string.Equals(_activeCharName, nextChar, StringComparison.Ordinal))
+        {
+            _everSawAg = false;
+            _everSawSentinel = false;
+            _cachedHasAg = false;
+            _cachedHasSentinel = false;
+            _lastMinionScanTime = 0;
+        }
+        _activeCharName = nextChar;
         var path = GetProfilePath(_activeCharName);
         try
         {
@@ -590,8 +605,17 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
                     _mapProfile.BannedT17RuleIds ??= new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                     _mapProfile.ModMapRuns ??= new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
                     _mapProfile.SacredFloraJackpotIds ??= SacredFloraHelper.GetDefaultJackpotIds();
+                    bool migratedFlora = false;
+                    if (_mapProfile.SacredFloraProfileVersion < SacredFloraHelper.CurrentProfileVersion)
+                    {
+                        _mapProfile.SacredFloraJackpotIds = SacredFloraHelper.GetDefaultJackpotIds();
+                        _mapProfile.SacredFloraRequireT3Combo = true;
+                        _mapProfile.SacredFloraProfileVersion = SacredFloraHelper.CurrentProfileVersion;
+                        migratedFlora = true;
+                    }
                     MapCrafter.ApplyDefaultT17Bans(_mapProfile);
                     RebuildModDeathStats();
+                    if (migratedFlora) SaveCharacterMapProfile();
                     return;
                 }
             }
@@ -604,6 +628,8 @@ public partial class DeathRecapPlugin : BaseSettingsPlugin<DeathRecapSettings>
         else
             MapCrafter.ApplyPresetGuardianBlock(_mapProfile);
         _mapProfile.SacredFloraJackpotIds ??= SacredFloraHelper.GetDefaultJackpotIds();
+        _mapProfile.SacredFloraRequireT3Combo = true;
+        _mapProfile.SacredFloraProfileVersion = SacredFloraHelper.CurrentProfileVersion;
         MapCrafter.ApplyDefaultT17Bans(_mapProfile);
         RebuildModDeathStats();
         SaveCharacterMapProfile();

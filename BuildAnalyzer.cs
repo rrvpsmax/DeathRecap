@@ -150,8 +150,9 @@ public static class BuildAnalyzer
         Ban("minus_max_res", Loc.T("Biggest multiplier to incoming elemental damage", "Сильнейший множитель входящего стихийного урона"));
         Ban("ele_pen", Loc.T("Monsters penetrate elemental resistances (lethal in T16/T17)", "Враги пробивают стихийные резисты (смертельно в T16/T17)"));
 
-        if (minEleOvercap < 25)
-            Ban("ele_weakness", Loc.T($"Low ele res overcap (min overcap: {minEleOvercap}% -> Ele Weakness drops you below 75%!)", $"Малый запас резистов (мин. запас: {minEleOvercap}% — проклятие опустит ниже 75%!)"));
+        // With Atlas Map Modifier Effect nodes (+50..80%), Elemental Weakness cuts ~35-45% ele resists
+        if (minEleOvercap < 40)
+            Ban("ele_weakness", Loc.T($"Low ele res overcap (min overcap: {minEleOvercap}% < 40% -> Ele Weakness + Atlas effect drops you below 75%!)", $"Малый запас резистов (мин. запас: +{minEleOvercap}% < 40% — Уязвимость к стихиям с Атласом уронит ниже 75%!)"));
         else
             report.SafeNotes.Add(Loc.T($"Elemental Weakness is manageable (overcap +{minEleOvercap}%)", $"Уязвимость к стихиям терпима (запас +{minEleOvercap}%)"));
 

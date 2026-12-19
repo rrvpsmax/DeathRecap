@@ -140,8 +140,8 @@ public partial class DeathRecapPlugin
         _liveSafetyWarnings.Clear();
         ScanFriendlyMinions(snap.Defenses);
 
-        if (snap.Defenses.HasAnimateGuardianNearby) _everSawAg = true;
-        if (snap.Defenses.HasSentinelOfRadiance) _everSawSentinel = true;
+        if (snap.Defenses.HasAnimateGuardianNearby) { _everSawAg = true; _cachedHasAg = true; }
+        if (snap.Defenses.HasSentinelOfRadiance) { _everSawSentinel = true; _cachedHasSentinel = true; }
 
         if (snap.Defenses.ResistsAvailable)
         {
@@ -151,10 +151,14 @@ public partial class DeathRecapPlugin
         }
 
         if (_everSawAg && !snap.Defenses.HasAnimateGuardianNearby)
-            _liveSafetyWarnings.Add("ANIMATE GUARDIAN OUT OF RANGE / DEAD (no crit immunity!)");
+            _liveSafetyWarnings.Add(Loc.T(
+                "ANIMATE GUARDIAN OUT OF RANGE / DEAD (no crit immunity!)",
+                "АНИМАТРОН (AG) ДАЛЕКО ИЛИ УМЕР (нет защиты от критов!)"));
 
         if (_everSawSentinel && !snap.Defenses.HasSentinelOfRadiance)
-            _liveSafetyWarnings.Add("SENTINEL OF RADIANCE MISSING (-20% hit mitigation!)");
+            _liveSafetyWarnings.Add(Loc.T(
+                "SENTINEL OF RADIANCE MISSING (-20% hit mitigation!)",
+                "ПРОПАЛ ДОЗОРНЫЙ СИЯНИЯ / SENTINEL (-20% защиты от ударов!)"));
 
         if (_liveSafetyWarnings.Count > 0 && Settings.SafetyAlertSound.Value)
         {
@@ -330,13 +334,14 @@ public partial class DeathRecapPlugin
                 }
                 catch { /* ignore */ }
 
-                var eval = SacredFloraHelper.Evaluate(txt, internalMods, targets, isNormal, isBoss);
+                bool requireCombo = _mapProfile?.SacredFloraRequireT3Combo ?? true;
+                var eval = SacredFloraHelper.Evaluate(txt, internalMods, targets, isNormal, isBoss, requireCombo);
 
                 Vector4 col = eval.Verdict switch
                 {
                     SacredFloraVerdict.BossSpecimen => ColPurple,
                     SacredFloraVerdict.Jackpot => ColGold,
-                    SacredFloraVerdict.Good => ColGreen,
+                    SacredFloraVerdict.Good => eval.HasExtraT3 ? ColGreen : ColCyan,
                     SacredFloraVerdict.Normal => ColWhite,
                     _ => ColGray
                 };
@@ -351,15 +356,28 @@ public partial class DeathRecapPlugin
                     dl.AddRect(p1 - new Vector2(2, 2), p2 + new Vector2(2, 2), uCol, 3f);
                 }
 
+                string jackpotPrefix = eval.BestComboRank switch
+                {
+                    1 => Loc.T("[STOP! #1 TOP] ", "[СТОП! #1 ТОП] "),
+                    >= 2 and <= 6 => Loc.T($"[STOP! #{eval.BestComboRank} COMBO] ", $"[СТОП! #{eval.BestComboRank} КОМБО] "),
+                    _ => Loc.T("[STOP! JACKPOT] ", "[СТОП! ДОРОГОЙ] ")
+                };
+
+                string goodPrefix = requireCombo
+                    ? (eval.HasExtraT3
+                        ? Loc.T("[T3 — NO PAIR] ", "[ЕСТЬ T3 — НЕТ ПАРЫ] ")
+                        : Loc.T("[NO T3 — REROLL] ", "[БЕЗ T3 — КРУТИ] "))
+                    : Loc.T("[GOOD] ", "[ХОРОШИЙ] ");
+
                 string badge = eval.Verdict switch
                 {
                     SacredFloraVerdict.BossSpecimen => Loc.T("[HARVEST BOSS!]", "[БОСС РОЩИ!]"),
                     SacredFloraVerdict.Jackpot =>
-                        Loc.T("[STOP! JACKPOT] ", "[СТОП! ДОРОГОЙ] ") +
+                        jackpotPrefix +
                         string.Join(" + ", eval.Jackpots.Select(x => x.DisplayShort)) +
                         (eval.Goods.Count > 0 ? " | +" + string.Join(", ", eval.Goods.Take(2).Select(x => x.DisplayShort)) : ""),
                     SacredFloraVerdict.Good =>
-                        Loc.T("[GOOD] ", "[ХОРОШИЙ] ") + string.Join(" + ", eval.Goods.Take(3).Select(x => x.DisplayShort)),
+                        goodPrefix + string.Join(" + ", eval.Goods.Take(3).Select(x => x.DisplayShort)),
                     SacredFloraVerdict.Normal =>
                         Loc.T("[NORMAL - ALCH / ALT]", "[ОБЫЧНЫЙ — КИНЬ АЛХИМКУ]"),
                     _ =>

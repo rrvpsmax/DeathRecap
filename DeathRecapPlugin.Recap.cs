@@ -21,6 +21,38 @@ public partial class DeathRecapPlugin
     {
         var prevSnap = _ringBuffer.Count > 0 ? _ringBuffer[^1] : null;
         var snap = CaptureTickSnapshot(player, life, nowSec, prevSnap);
+
+        // Track friendly defensive minions continuously while alive (not only after death or every 7th tick!)
+        if (!isDead)
+        {
+            if (snap.Defenses.HasSentinelOfRadiance)
+            {
+                _cachedHasSentinel = true;
+                _everSawSentinel = true;
+            }
+            if (snap.Defenses.HasAnimateGuardianNearby)
+            {
+                _cachedHasAg = true;
+                _everSawAg = true;
+            }
+
+            if (nowSec - _lastMinionScanTime >= 0.25)
+            {
+                _lastMinionScanTime = nowSec;
+                var probe = new DefenseSnapshot();
+                ScanFriendlyMinions(probe);
+                _cachedHasAg = probe.HasAnimateGuardianNearby || snap.Defenses.HasAnimateGuardianNearby;
+                _cachedHasSentinel = probe.HasSentinelOfRadiance || snap.Defenses.HasSentinelOfRadiance;
+                if (_cachedHasAg) _everSawAg = true;
+                if (_cachedHasSentinel) _everSawSentinel = true;
+            }
+
+            if (_cachedHasAg) snap.Defenses.HasAnimateGuardianNearby = true;
+            if (_cachedHasSentinel) snap.Defenses.HasSentinelOfRadiance = true;
+        }
+        snap.Defenses.CharacterUsesAnimateGuardian = _everSawAg;
+        snap.Defenses.CharacterUsesSentinel = _everSawSentinel;
+
         _ringBuffer.Add(snap);
 
         var cutoff = nowSec - Math.Max(3, Settings.HistoryWindowSec.Value);
@@ -194,9 +226,23 @@ public partial class DeathRecapPlugin
                     {
                         snap.Defenses.HasManaInfusedStaff = true;
                     }
-                    else if (low.Contains("sentinel_of_radiance") || low.Contains("radiant_crusade") || low.Contains("radiance_sentinel"))
+                    else if (low.Contains("sentinel_of_radiance") || low.Contains("radiant_crusade") ||
+                             low.Contains("radiance_sentinel") || low.Contains("radiant_sentinel") ||
+                             low.Contains("crusade_sentinel") || low.Contains("templar_sentinel") ||
+                             (b.DisplayName != null && (
+                                 b.DisplayName.Contains("Sentinel of Radiance", StringComparison.OrdinalIgnoreCase) ||
+                                 b.DisplayName.Contains("Дозорный сияния", StringComparison.OrdinalIgnoreCase) ||
+                                 b.DisplayName.Contains("Страж сияния", StringComparison.OrdinalIgnoreCase) ||
+                                 b.DisplayName.Contains("Страж света", StringComparison.OrdinalIgnoreCase))))
                     {
                         snap.Defenses.HasSentinelOfRadiance = true;
+                    }
+                    else if (low.Contains("animate_guardian") || low.Contains("animated_armour") ||
+                             (b.DisplayName != null && (
+                                 b.DisplayName.Contains("Animate Guardian", StringComparison.OrdinalIgnoreCase) ||
+                                 b.DisplayName.Contains("Аниматрон", StringComparison.OrdinalIgnoreCase))))
+                    {
+                        snap.Defenses.HasAnimateGuardianNearby = true;
                     }
 
                     var (isDebuff, label, risk) = MapModCatalog.ClassifyBuff(b.Name, b.DisplayName);
@@ -364,7 +410,18 @@ public partial class DeathRecapPlugin
 
             var lastAlive = snaps.LastOrDefault(s => s.CurHp > 0) ?? last;
             rec.DefensesAtDeath = lastAlive.Defenses;
+            // Preserve minions that were alive right before fatal hit (in PoE minions despawn immediately on player death)
+            foreach (var s in snaps)
+            {
+                if (s.CurHp <= 0 || last.TimeSec - s.TimeSec > 0.5) continue;
+                if (s.Defenses.HasSentinelOfRadiance) rec.DefensesAtDeath.HasSentinelOfRadiance = true;
+                if (s.Defenses.HasAnimateGuardianNearby) rec.DefensesAtDeath.HasAnimateGuardianNearby = true;
+            }
             ScanFriendlyMinions(rec.DefensesAtDeath);
+            if (rec.DefensesAtDeath.HasSentinelOfRadiance) _everSawSentinel = true;
+            if (rec.DefensesAtDeath.HasAnimateGuardianNearby) _everSawAg = true;
+            rec.DefensesAtDeath.CharacterUsesSentinel = _everSawSentinel || rec.DefensesAtDeath.HasSentinelOfRadiance;
+            rec.DefensesAtDeath.CharacterUsesAnimateGuardian = _everSawAg || rec.DefensesAtDeath.HasAnimateGuardianNearby;
 
             rec.CaughtAttackers = _hitAttackerBuffer
                 .Where(a => last.TimeSec - a.TimeSec <= 2.2)
@@ -1278,13 +1335,16 @@ public partial class DeathRecapPlugin
             {
                 if (e == null || !e.IsValid || !e.IsAlive || e.IsHostile) continue;
                 var meta = e.Metadata ?? "";
+                var path = e.Path ?? "";
                 var rname = e.RenderName ?? "";
                 if (meta.Contains("AnimatedArmour", StringComparison.OrdinalIgnoreCase) ||
                     meta.Contains("AnimateGuardian", StringComparison.OrdinalIgnoreCase) ||
+                    path.Contains("AnimatedArmour", StringComparison.OrdinalIgnoreCase) ||
+                    path.Contains("AnimateGuardian", StringComparison.OrdinalIgnoreCase) ||
                     rname.Contains("Animate Guardian", StringComparison.OrdinalIgnoreCase) ||
                     rname.Contains("Аниматрон", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (e.DistancePlayer <= 85f)
+                    if (e.DistancePlayer <= 95f)
                         def.HasAnimateGuardianNearby = true;
                 }
                 else if (meta.Contains("Radiance", StringComparison.OrdinalIgnoreCase) ||
@@ -1292,10 +1352,19 @@ public partial class DeathRecapPlugin
                          meta.Contains("CrusadeSentinel", StringComparison.OrdinalIgnoreCase) ||
                          meta.Contains("TemplarSentinel", StringComparison.OrdinalIgnoreCase) ||
                          meta.Contains("GuardianSentinel", StringComparison.OrdinalIgnoreCase) ||
+                         meta.Contains("SentinelOfRadiance", StringComparison.OrdinalIgnoreCase) ||
+                         (meta.Contains("Templar", StringComparison.OrdinalIgnoreCase) && meta.Contains("Sentinel", StringComparison.OrdinalIgnoreCase)) ||
+                         path.Contains("Radiance", StringComparison.OrdinalIgnoreCase) ||
+                         path.Contains("Radiant", StringComparison.OrdinalIgnoreCase) ||
+                         path.Contains("CrusadeSentinel", StringComparison.OrdinalIgnoreCase) ||
+                         path.Contains("SentinelOfRadiance", StringComparison.OrdinalIgnoreCase) ||
                          rname.Contains("Sentinel of Radiance", StringComparison.OrdinalIgnoreCase) ||
-                         rname.Contains("Страж сияния", StringComparison.OrdinalIgnoreCase))
+                         rname.Contains("Дозорный сияния", StringComparison.OrdinalIgnoreCase) ||
+                         rname.Contains("Страж сияния", StringComparison.OrdinalIgnoreCase) ||
+                         rname.Contains("Страж света", StringComparison.OrdinalIgnoreCase) ||
+                         rname.Contains("сияния", StringComparison.OrdinalIgnoreCase))
                 {
-                    if (e.DistancePlayer <= 110f)
+                    if (e.DistancePlayer <= 120f)
                         def.HasSentinelOfRadiance = true;
                 }
             }
@@ -1481,6 +1550,8 @@ public partial class DeathRecapPlugin
                 Rage = 40,
                 HasSentinelOfRadiance = true,
                 HasAnimateGuardianNearby = false,
+                CharacterUsesSentinel = true,
+                CharacterUsesAnimateGuardian = true,
                 FireRes = 77,
                 ColdRes = 76,
                 LightRes = 62,

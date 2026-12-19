@@ -86,6 +86,8 @@ public class DefenseSnapshot
     public bool HasManaInfusedStaff { get; set; }
     public bool HasSentinelOfRadiance { get; set; }
     public bool HasAnimateGuardianNearby { get; set; }
+    public bool CharacterUsesSentinel { get; set; }
+    public bool CharacterUsesAnimateGuardian { get; set; }
     public int FireRes { get; set; }
     public int ColdRes { get; set; }
     public int LightRes { get; set; }

@@ -637,29 +637,68 @@ public static class MapModCatalog
 
         // 2. Concrete math-backed WHY YOU DIED
         var def = rec.DefensesAtDeath;
-
-        if (!def.HasSentinelOfRadiance)
-        {
-            int savedDmg = (int)(totalBurstDmg * 0.20);
-            int reducedTotal = totalBurstDmg - savedDmg;
-            bool wouldSurvive = !rec.IsNearDeath && !rec.IsLagSuspected && reducedTotal < pool;
-            rec.VerdictLines.Add(wouldSurvive
-                ? Loc.T(
-                    $"MAIN CAUSE: Sentinel of Radiance was not active (-20% dmg taken)! With it you would take ~{savedDmg} less damage and SURVIVE!",
-                    $"ГЛАВНАЯ ПРИЧИНА: не был призван Sentinel of Radiance (-20% урона)! С ним ты бы получил на ~{savedDmg} меньше урона и ВЫЖИЛ БЫ!")
-                : Loc.T(
-                    $"Sentinel of Radiance was not active (-20% dmg taken) — you took ~{savedDmg} extra damage.",
-                    $"Не был призван Sentinel of Radiance (-20% урона) — ты получил на ~{savedDmg} лишнего урона."));
-            rec.MissingDefenses.Add(Loc.T("Sentinel of Radiance was inactive / out of range (-20% hit mitigation)", "Sentinel of Radiance был выключен / далеко (-20% защиты от ударов)"));
-            rec.Recommendations.Add(Loc.T("Resummon Sentinel of Radiance before opening Breaches / packs (lasts 20s)!", "Перепризывай Sentinel of Radiance перед открытием Брича / пачек (он живёт 20 сек)!"));
-        }
+        bool hasMajorResistHole = false;
 
         if (def.ResistsAvailable)
         {
-            if (def.FireRes < 75) rec.VerdictLines.Add(Loc.T($"FIRE RES DROPPED: {def.FireRes}% (< 75%) — incoming fire damage was amplified!", $"ПРОСЕЛ РЕЗИСТ К ОГНЮ: {def.FireRes}% (< 75%) — входящий огонь был сильно завышен!"));
-            if (def.ColdRes < 75) rec.VerdictLines.Add(Loc.T($"COLD RES DROPPED: {def.ColdRes}% (< 75%)!", $"ПРОСЕЛ РЕЗИСТ К ХОЛОДУ: {def.ColdRes}% (< 75%)!"));
-            if (def.LightRes < 75) rec.VerdictLines.Add(Loc.T($"LIGHTNING RES DROPPED: {def.LightRes}% (< 75%)!", $"ПРОСЕЛ РЕЗИСТ К МОЛНИИ: {def.LightRes}% (< 75%)!"));
+            var lowResParts = new List<string>();
+            int minEleRes = 75;
+            if (def.FireRes < 75) { lowResParts.Add(Loc.T($"Fire {def.FireRes}%", $"Огонь {def.FireRes}%")); minEleRes = Math.Min(minEleRes, def.FireRes); }
+            if (def.ColdRes < 75) { lowResParts.Add(Loc.T($"Cold {def.ColdRes}%", $"Холод {def.ColdRes}%")); minEleRes = Math.Min(minEleRes, def.ColdRes); }
+            if (def.LightRes < 75) { lowResParts.Add(Loc.T($"Lightning {def.LightRes}%", $"Молния {def.LightRes}%")); minEleRes = Math.Min(minEleRes, def.LightRes); }
+
+            if (lowResParts.Count > 0)
+            {
+                int extraElePct = Math.Max(4, (int)Math.Round(((100.0 - minEleRes) / 25.0 - 1.0) * 100.0));
+                var resCurse = rec.DebuffsAtDeath.FirstOrDefault(d =>
+                    d.Name.Contains("weakness", StringComparison.OrdinalIgnoreCase) ||
+                    d.Name.Contains("flammability", StringComparison.OrdinalIgnoreCase) ||
+                    d.Name.Contains("frostbite", StringComparison.OrdinalIgnoreCase) ||
+                    d.Name.Contains("conductivity", StringComparison.OrdinalIgnoreCase) ||
+                    d.Name.Contains("exposure", StringComparison.OrdinalIgnoreCase));
+
+                string causeSuffix = resCurse != null
+                    ? Loc.T($" (caused by {resCurse.DisplayName})", $" (из-за: {resCurse.DisplayName})")
+                    : "";
+
+                if (minEleRes < 70 && !rec.IsLagSuspected)
+                {
+                    hasMajorResistHole = true;
+                    rec.VerdictLines.Add(Loc.T(
+                        $"MAIN CAUSE: Elemental resistances dropped ({string.Join(", ", lowResParts)} < 75%) — incoming elemental damage was +{extraElePct}% higher{causeSuffix}!",
+                        $"ГЛАВНАЯ ПРИЧИНА: просели стихийные резисты ({string.Join(", ", lowResParts)} < 75%) — стихийный урон вырос на +{extraElePct}%{causeSuffix}!"));
+                    rec.MissingDefenses.Add(Loc.T(
+                        $"Elemental resists below cap: {string.Join(", ", lowResParts)}",
+                        $"Просели резисты ниже 75%: {string.Join(", ", lowResParts)}"));
+                    rec.Recommendations.Add(Loc.T(
+                        "Overcap elemental resists (+30–40% above 75%) or get Curse Immunity / Reduced Curse Effect (flask / Yugul pantheon).",
+                        "Добей оверкап резистов (+30–40% сверх 75% от проклятий) или поставь защиту от проклятий (фласка / пантеон Yugul)."));
+                }
+                else
+                {
+                    rec.VerdictLines.Add(Loc.T(
+                        $"RESISTS DROPPED: {string.Join(", ", lowResParts)} (< 75%, +{extraElePct}% elemental damage taken{causeSuffix})!",
+                        $"ПРОСЕЛИ РЕЗИСТЫ: {string.Join(", ", lowResParts)} (< 75%, +{extraElePct}% стихийного урона{causeSuffix})!"));
+                }
+            }
+
             if (def.ChaosRes < 50) rec.VerdictLines.Add(Loc.T($"Low Chaos Resist: {def.ChaosRes}%.", $"Низкий Chaos Resist: {def.ChaosRes}%."));
+        }
+
+        if (def.CharacterUsesSentinel && !def.HasSentinelOfRadiance)
+        {
+            int savedDmg = (int)(totalBurstDmg * 0.20);
+            int reducedTotal = totalBurstDmg - savedDmg;
+            bool wouldSurvive = !hasMajorResistHole && !rec.IsNearDeath && !rec.IsLagSuspected && reducedTotal < pool;
+            rec.VerdictLines.Add(wouldSurvive
+                ? Loc.T(
+                    $"MAIN CAUSE: Sentinel of Radiance was not active (-20% dmg taken)! With it you would take ~{savedDmg} less damage and SURVIVE!",
+                    $"ГЛАВНАЯ ПРИЧИНА: не был призван Дозорный/Страж сияния (Sentinel of Radiance, -20% урона)! С ним ты бы получил на ~{savedDmg} меньше урона и ВЫЖИЛ БЫ!")
+                : Loc.T(
+                    $"Sentinel of Radiance was not active (-20% dmg taken) — you took ~{savedDmg} extra damage.",
+                    $"Не был призван Дозорный/Страж сияния (Sentinel of Radiance, -20% урона) — ты получил на ~{savedDmg} лишнего урона."));
+            rec.MissingDefenses.Add(Loc.T("Sentinel of Radiance was inactive / out of range (-20% hit mitigation)", "Дозорный/Страж сияния (Sentinel of Radiance) был выключен / далеко (-20% защиты от ударов)"));
+            rec.Recommendations.Add(Loc.T("Resummon Sentinel of Radiance before opening Breaches / packs (lasts 20s)!", "Перепризывай Дозорного сияния перед открытием Брича / пачек (он живёт 20 сек)!"));
         }
 
         if (rec.DebuffsAtDeath.Any(d => d.Name.Contains("brine_king_stun_immunity", StringComparison.OrdinalIgnoreCase) || d.Name.Contains("stun", StringComparison.OrdinalIgnoreCase)))
@@ -680,7 +719,7 @@ public static class MapModCatalog
             if (allDangerMods.Any(m => m.Contains("Overwhelm", StringComparison.OrdinalIgnoreCase)))
                 rec.Recommendations.Add(Loc.T(
                     "Enemies with Overwhelm bypass Armour — only HP/ES, Sentinel, Endurance Charges and Guard skills help.",
-                    "Враги с «Игнор брони (Overwhelm)» пробивают броню — против них спасают только ХП/ЭЩ, Sentinel, Endurance и Guard-скилл."));
+                    "Враги с «Игнор брони (Overwhelm)» пробивают броню — против них спасают только ХП/ЭЩ, Дозорный сияния, Endurance и Guard-скилл."));
         }
 
         var critDebuffs = rec.DebuffsAtDeath.Where(d => d.Risk == ModRiskLevel.Critical).ToList();
@@ -697,10 +736,10 @@ public static class MapModCatalog
             rec.MissingDefenses.Add(Loc.T("0 Endurance Charges — lost ~16% phys & elemental mitigation", "Было 0 зарядов выносливости (Endurance) — потеряно ~16% защиты от физы и стихий"));
             rec.Recommendations.Add(Loc.T("Don't jump into elite packs with 0 Endurance Charges — build charges on normal mobs first.", "Не врывайся в элитную пачку с 0 Endurance Charges — сначала набей заряды на обычных мобах."));
         }
-        if (!def.HasAnimateGuardianNearby)
+        if (def.CharacterUsesAnimateGuardian && !def.HasAnimateGuardianNearby)
         {
-            rec.MissingDefenses.Add(Loc.T("Animate Guardian was far or dead — enemies could CRIT you!", "Animate Guardian был далеко или умер — враги могли КРИТОВАТЬ по тебе!"));
-            rec.Recommendations.Add(Loc.T("Keep Animate Guardian close (Convocation) to maintain crit immunity.", "Держи Animate Guardian рядом (Convocation), чтобы работала защита от критов."));
+            rec.MissingDefenses.Add(Loc.T("Animate Guardian was far or dead — enemies could CRIT you!", "Аниматрон (Animate Guardian) был далеко или умер — враги могли КРИТОВАТЬ по тебе!"));
+            rec.Recommendations.Add(Loc.T("Keep Animate Guardian close (Convocation) to maintain crit immunity.", "Держи Аниматрона рядом (Convocation), чтобы работала защита от критов."));
         }
         if (!def.HasGuardSkill)
         {
@@ -735,14 +774,20 @@ public static class MapModCatalog
         lines.Add(line1);
 
         var parts = new List<string>();
+        if (rec.DefensesAtDeath.ResistsAvailable)
+        {
+            int minRes = Math.Min(rec.DefensesAtDeath.FireRes, Math.Min(rec.DefensesAtDeath.ColdRes, rec.DefensesAtDeath.LightRes));
+            if (minRes < 75)
+                parts.Add(Loc.T($"Res {minRes}%!", $"Резы {minRes}%!"));
+        }
         if (!rec.DefensesAtDeath.HasGuardSkill)
             parts.Add(Loc.T("No Guard", "Нет Guard"));
         if (rec.DefensesAtDeath.ActiveFlaskCount == 0)
             parts.Add(Loc.T("0 Flasks", "0 фласок"));
         if (rec.DefensesAtDeath.EnduranceCharges == 0)
             parts.Add("0 End");
-        if (!rec.DefensesAtDeath.HasSentinelOfRadiance)
-            parts.Add(Loc.T("No Sentinel", "Нет Sentinel"));
+        if (rec.DefensesAtDeath.CharacterUsesSentinel && !rec.DefensesAtDeath.HasSentinelOfRadiance)
+            parts.Add(Loc.T("No Sentinel", "Нет Дозорного"));
 
         var topDrop = rec.TimelineEvents.FirstOrDefault(e => e.SecondsBefore <= 2.0f &&
             (e.Kind == TimelineEventKind.FlaskEnded || e.Kind == TimelineEventKind.DefenseLost));

@@ -127,8 +127,8 @@ public class DeathRecapSettings : ISettings
     [Menu("Audio: Craft STOP-SAFE", "Play chime or TTS when hovered map rolls into SAFE / JUICY")]
     public ToggleNode CraftStopSound { get; set; } = new ToggleNode(true);
 
-    [Menu("Audio / TTS volume", "Windows TTS volume (10..100)")]
-    public RangeNode<int> AudioVolume { get; set; } = new RangeNode<int>(85, 10, 100);
+    [Menu("Audio / TTS volume", "Volume for WAV sounds and Windows TTS (0..100)")]
+    public RangeNode<int> AudioVolume { get; set; } = new RangeNode<int>(70, 0, 100);
 
     [Menu("TTS speech speed", "Windows TTS speech rate (-3 slow .. +6 fast, default +2)")]
     public RangeNode<int> TtsSpeechRate { get; set; } = new RangeNode<int>(2, -3, 6);
@@ -292,7 +292,7 @@ public class DeathRecapSettings : ISettings
         DegenAlertSound.Value = false;
         SafetyAlertSound.Value = false;
         CraftStopSound.Value = true;
-        AudioVolume.Value = 85;
+        AudioVolume.Value = 70;
         TtsSpeechRate.Value = 2;
 
         EnableAutoPanicKey.Value = false;

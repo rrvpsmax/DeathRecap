@@ -39,6 +39,7 @@ public class MapSafetyRule
     public bool IsT17 { get; init; } = false;
     public string[] ItemTextMatchers { get; init; } = Array.Empty<string>();
     public string[] ItemTextMatchersRu { get; init; } = Array.Empty<string>();
+    public string[] RawModMatchers { get; init; } = Array.Empty<string>();
     public string[] StatKeyMatchers { get; init; } = Array.Empty<string>();
     public string RegexToken { get; init; } = "";
     public string RegexTokenRu { get; init; } = "";
@@ -66,6 +67,8 @@ public class CharacterMapProfile
     public int AutoBanMinDeathRatePct { get; set; } = 30;
     public Dictionary<string, int> ModMapRuns { get; set; } = new(StringComparer.OrdinalIgnoreCase);
     public HashSet<string> SacredFloraJackpotIds { get; set; } = null;
+    public bool SacredFloraRequireT3Combo { get; set; } = true;
+    public int SacredFloraProfileVersion { get; set; } = 0;
 }
 
 public readonly struct RuleMortalityInfo
@@ -125,77 +128,77 @@ public static class MapCrafter
     public static readonly MapSafetyRule[] StandardRules =
     {
         new() { Id = "ele_reflect", Name = "Elemental Reflect", NameRu = "Отражение урона от стихий", Risk = ModRiskLevel.Critical,
-            ItemTextMatchers = new[] { "reflect", "elemental damage" }, ItemTextMatchersRu = new[] { "отража", "урона от стихий" }, StatKeyMatchers = new[] { "elemental_reflect" }, RegexToken = "tal d", RegexTokenRu = "урона от стих" },
+            ItemTextMatchers = new[] { "reflect", "elemental damage" }, ItemTextMatchersRu = new[] { "отража", "урона от стихий" }, RawModMatchers = new[] { "elementalreflect" }, StatKeyMatchers = new[] { "elemental_reflect" }, RegexToken = "tal d", RegexTokenRu = "урона от стих" },
         new() { Id = "phys_reflect", Name = "Physical Reflect", NameRu = "Отражение физического урона", Risk = ModRiskLevel.Critical,
-            ItemTextMatchers = new[] { "reflect", "physical damage" }, ItemTextMatchersRu = new[] { "отража", "физического урона" }, StatKeyMatchers = new[] { "physical_reflect" }, RegexToken = "f phys", RegexTokenRu = "физического у" },
+            ItemTextMatchers = new[] { "reflect", "physical damage" }, ItemTextMatchersRu = new[] { "отража", "физического урона" }, RawModMatchers = new[] { "physicalreflect" }, StatKeyMatchers = new[] { "physical_reflect" }, RegexToken = "f phys", RegexTokenRu = "физического у" },
         new() { Id = "no_regen", Name = "Cannot Regenerate Life/ES/Mana", NameRu = "Нельзя регенерировать ХП/ману/ЭЩ", Risk = ModRiskLevel.Critical,
-            ItemTextMatchers = new[] { "cannot regenerate" }, ItemTextMatchersRu = new[] { "не могут регенерировать" }, StatKeyMatchers = new[] { "no_life_or_mana_regen", "cannot_regenerate" }, RegexToken = "not reg", RegexTokenRu = "не могут рег" },
+            ItemTextMatchers = new[] { "cannot regenerate" }, ItemTextMatchersRu = new[] { "не могут регенерировать" }, RawModMatchers = new[] { "nolifeormanaregen", "cannotregenerate", "noregen" }, StatKeyMatchers = new[] { "no_life_or_mana_regen", "cannot_regenerate" }, RegexToken = "not reg", RegexTokenRu = "не могут рег" },
         new() { Id = "cannot_leech", Name = "Cannot Leech", NameRu = "Нельзя похищать ресурсы", Risk = ModRiskLevel.Critical,
-            ItemTextMatchers = new[] { "cannot leech" }, ItemTextMatchersRu = new[] { "нельзя похищать ресурсы" }, StatKeyMatchers = new[] { "cannot_leech" }, RegexToken = "cannot lee", RegexTokenRu = "похищать рес" },
+            ItemTextMatchers = new[] { "cannot leech" }, ItemTextMatchersRu = new[] { "нельзя похищать" }, RawModMatchers = new[] { "cannotbeleech", "cannotleech", "noleech" }, StatKeyMatchers = new[] { "cannot_leech" }, RegexToken = "cannot lee", RegexTokenRu = "похищать рес" },
         new() { Id = "minus_max_res", Name = "-Max Elemental Resistances", NameRu = "Минус к максимуму сопротивлений", Risk = ModRiskLevel.Critical,
-            ItemTextMatchers = new[] { "maximum resistances" }, ItemTextMatchersRu = new[] { "к максимуму всех сопротивлений" }, StatKeyMatchers = new[] { "maximum_all_elemental_resistances" }, RegexToken = "-\\d+% max", RegexTokenRu = "к максимуму всех" },
+            ItemTextMatchers = new[] { "maximum resistances" }, ItemTextMatchersRu = new[] { "максимуму", "сопротивлени" }, RawModMatchers = new[] { "maxresists", "maximumresist" }, StatKeyMatchers = new[] { "maximum_all_elemental_resistances" }, RegexToken = "-\\d+% max", RegexTokenRu = "к максимуму" },
         new() { Id = "less_block", Name = "Reduced Block Chance", NameRu = "Снижен шанс блока", Risk = ModRiskLevel.Critical,
-            ItemTextMatchers = new[] { "reduced chance to block" }, ItemTextMatchersRu = new[] { "шанс блока снижен" }, StatKeyMatchers = new[] { "reduced_block_chance" }, RegexToken = "block", RegexTokenRu = "шанс блока сниж" },
+            ItemTextMatchers = new[] { "reduced chance to block" }, ItemTextMatchersRu = new[] { "шанс", "блока" }, RawModMatchers = new[] { "reducedblock", "lessblock" }, StatKeyMatchers = new[] { "reduced_block_chance" }, RegexToken = "block", RegexTokenRu = "шанса блока" },
         new() { Id = "ele_pen", Name = "Monsters Penetrate Ele Res", NameRu = "Монстры пробивают сопротивления стихиям", Risk = ModRiskLevel.Critical,
-            ItemTextMatchers = new[] { "penetrate", "elemental resistances" }, ItemTextMatchersRu = new[] { "пробивает", "сопротивлений стихиям" }, StatKeyMatchers = new[] { "additional_elemental_resistance_penetration" }, RegexToken = "penetr", RegexTokenRu = "пробивает" },
+            ItemTextMatchers = new[] { "penetrate", "elemental resistances" }, ItemTextMatchersRu = new[] { "пробива", "сопротивлени", "стихи" }, RawModMatchers = new[] { "penetrateselemental", "elementalpenetration", "elementalresistancepenetration" }, StatKeyMatchers = new[] { "additional_elemental_resistance_penetration" }, RegexToken = "penetr", RegexTokenRu = "пробивает" },
         new() { Id = "less_recovery", Name = "Less Recovery Rate (Life/ES)", NameRu = "Меньше скорости восстановления ХП/ЭЩ", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "less recovery rate" }, ItemTextMatchersRu = new[] { "скорость восстановления", "меньше" }, StatKeyMatchers = new[] { "reduced_recovery_rate" }, RegexToken = "less rec", RegexTokenRu = "скорость восст" },
+            ItemTextMatchers = new[] { "less recovery rate" }, ItemTextMatchersRu = new[] { "скорост", "восстановлен", "меньше" }, RawModMatchers = new[] { "reducedregen", "reducedrecovery", "lessrecovery" }, StatKeyMatchers = new[] { "reduced_recovery_rate" }, RegexToken = "less rec", RegexTokenRu = "восстановлен" },
         new() { Id = "crit", Name = "Monster Crit Chance & Multi", NameRu = "Шанс и множитель крита монстров", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "critical strike multiplier" }, ItemTextMatchersRu = new[] { "к множителю критического удара" }, StatKeyMatchers = new[] { "critical_strike_multiplier", "critical_strike_chance" }, RegexToken = "crit", RegexTokenRu = "множителю крит" },
+            ItemTextMatchers = new[] { "critical strike multiplier" }, ItemTextMatchersRu = new[] { "критического удара" }, RawModMatchers = new[] { "criticalstrike", "monstercrit" }, StatKeyMatchers = new[] { "critical_strike_multiplier", "critical_strike_chance" }, RegexToken = "crit", RegexTokenRu = "критического у" },
         new() { Id = "steal_charges", Name = "Monsters Steal Charges on Hit", NameRu = "Монстры похищают заряды при ударе", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "steal power, frenzy and endurance" }, ItemTextMatchersRu = new[] { "похищают заряды" }, StatKeyMatchers = new[] { "steal_charges" }, RegexToken = "steal", RegexTokenRu = "похищают зар" },
+            ItemTextMatchers = new[] { "steal power, frenzy and endurance" }, ItemTextMatchersRu = new[] { "похищают заряды" }, RawModMatchers = new[] { "stealcharges", "stealscharges" }, StatKeyMatchers = new[] { "steal_charges" }, RegexToken = "steal", RegexTokenRu = "похищают зар" },
         new() { Id = "overwhelm_phys", Name = "Overwhelm Physical DR", NameRu = "Подавление снижения физ. урона", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "overwhelm", "physical damage reduction" }, ItemTextMatchersRu = new[] { "подавляют", "снижени", "физического урона" }, StatKeyMatchers = new[] { "overwhelm_physical" }, RegexToken = "overwh", RegexTokenRu = "подавляют" },
+            ItemTextMatchers = new[] { "overwhelm", "physical damage reduction" }, ItemTextMatchersRu = new[] { "подавляют", "физического урона" }, RawModMatchers = new[] { "overwhelmphysical" }, StatKeyMatchers = new[] { "overwhelm_physical" }, RegexToken = "overwh", RegexTokenRu = "подавляют" },
         new() { Id = "extra_chaos", Name = "Extra Chaos Damage", NameRu = "Доп. урон хаосом", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "extra chaos damage" }, ItemTextMatchersRu = new[] { "дополнительного урона хаосом" }, StatKeyMatchers = new[] { "extra_chaos_damage" }, RegexToken = "extra ch", RegexTokenRu = "урона хаосом" },
+            ItemTextMatchers = new[] { "extra chaos damage" }, ItemTextMatchersRu = new[] { "дополнительного", "хаосом" }, RawModMatchers = new[] { "addedchaosdamage", "extrachaos" }, StatKeyMatchers = new[] { "extra_chaos_damage" }, RegexToken = "extra ch", RegexTokenRu = "урона хаосом" },
         new() { Id = "extra_fire", Name = "Extra Fire Damage", NameRu = "Доп. урон от огня", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "extra physical damage as fire" }, ItemTextMatchersRu = new[] { "в виде урона от огня" }, StatKeyMatchers = new[] { "extra_fire_damage" }, RegexToken = "as fire", RegexTokenRu = "виде урона от ог" },
+            ItemTextMatchers = new[] { "extra physical damage as fire" }, ItemTextMatchersRu = new[] { "дополнительного", "урона от огня" }, RawModMatchers = new[] { "addedfiredamage", "extrafire" }, StatKeyMatchers = new[] { "extra_fire_damage" }, RegexToken = "as fire", RegexTokenRu = "урона от огня" },
         new() { Id = "extra_cold", Name = "Extra Cold Damage", NameRu = "Доп. урон от холода", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "extra physical damage as cold" }, ItemTextMatchersRu = new[] { "в виде урона от холода" }, StatKeyMatchers = new[] { "extra_cold_damage" }, RegexToken = "as cold", RegexTokenRu = "виде урона от хо" },
+            ItemTextMatchers = new[] { "extra physical damage as cold" }, ItemTextMatchersRu = new[] { "дополнительного", "урона от холода" }, RawModMatchers = new[] { "addedcolddamage", "extracold" }, StatKeyMatchers = new[] { "extra_cold_damage" }, RegexToken = "as cold", RegexTokenRu = "урона от холода" },
         new() { Id = "extra_light", Name = "Extra Lightning Damage", NameRu = "Доп. урон от молнии", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "extra physical damage as lightning" }, ItemTextMatchersRu = new[] { "в виде урона от молнии" }, StatKeyMatchers = new[] { "extra_lightning_damage" }, RegexToken = "as light", RegexTokenRu = "виде урона от мо" },
+            ItemTextMatchers = new[] { "extra physical damage as lightning" }, ItemTextMatchersRu = new[] { "дополнительного", "урона от молнии" }, RawModMatchers = new[] { "addedlightningdamage", "extralightning" }, StatKeyMatchers = new[] { "extra_lightning_damage" }, RegexToken = "as light", RegexTokenRu = "урона от молнии" },
         new() { Id = "less_aura", Name = "Reduced Effect of Non-Curse Auras", NameRu = "Ослабление эффекта аур не-проклятий", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "reduced effect of non-curse auras" }, ItemTextMatchersRu = new[] { "ослабление эффекта аур" }, StatKeyMatchers = new[] { "reduced_aura_effect" }, RegexToken = "non-curse", RegexTokenRu = "эффекта аур" },
+            ItemTextMatchers = new[] { "reduced effect of non-curse auras" }, ItemTextMatchersRu = new[] { "эффект", "аур" }, RawModMatchers = new[] { "reducedauraeffect", "lessauraeffect" }, StatKeyMatchers = new[] { "reduced_aura_effect" }, RegexToken = "non-curse", RegexTokenRu = "эффекта" },
         new() { Id = "less_armour", Name = "Reduced Armour", NameRu = "Меньше брони у игроков", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "less armour" }, ItemTextMatchersRu = new[] { "меньше брони" }, StatKeyMatchers = new[] { "reduced_armour" }, RegexToken = "less arm", RegexTokenRu = "меньше брони" },
+            ItemTextMatchers = new[] { "less armour" }, ItemTextMatchersRu = new[] { "меньше брони" }, RawModMatchers = new[] { "reducedarmour", "lessarmour", "reducedblockandarmour" }, StatKeyMatchers = new[] { "reduced_armour" }, RegexToken = "less arm", RegexTokenRu = "меньше брони" },
         new() { Id = "ele_weakness", Name = "Curse: Elemental Weakness", NameRu = "Проклятие: Уязвимость к стихиям", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "elemental weakness" }, ItemTextMatchersRu = new[] { "уязвимостью к стихиям" }, StatKeyMatchers = new[] { "curse_with_elemental_weakness" }, RegexToken = "weakn", RegexTokenRu = "уязвимостью к ст" },
+            ItemTextMatchers = new[] { "elemental weakness" }, ItemTextMatchersRu = new[] { "уязвимост", "к стихиям" }, RawModMatchers = new[] { "curseelementalweakness", "elementalweakness" }, StatKeyMatchers = new[] { "curse_with_elemental_weakness" }, RegexToken = "weakn", RegexTokenRu = "уязвимост" },
         new() { Id = "vulnerability", Name = "Curse: Vulnerability", NameRu = "Проклятие: Беззащитность", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "vulnerability" }, ItemTextMatchersRu = new[] { "беззащитностью" }, StatKeyMatchers = new[] { "curse_with_vulnerability" }, RegexToken = "vulner", RegexTokenRu = "беззащитностью" },
+            ItemTextMatchers = new[] { "vulnerability" }, ItemTextMatchersRu = new[] { "беззащитност" }, RawModMatchers = new[] { "cursevulnerability" }, StatKeyMatchers = new[] { "curse_with_vulnerability" }, RegexToken = "vulner", RegexTokenRu = "беззащитност" },
         new() { Id = "monster_dmg", Name = "Increased Monster Damage", NameRu = "Увеличение урона монстров", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "increased monster damage" }, ItemTextMatchersRu = new[] { "увеличение урона монстров" }, StatKeyMatchers = new[] { "monster_damage" }, RegexToken = "ster dam", RegexTokenRu = "урона монстров" },
+            ItemTextMatchers = new[] { "increased monster damage" }, ItemTextMatchersRu = new[] { "урон", "монстров", "увелич" }, RawModMatchers = new[] { "mapmonsterdamagemap", "mapmonsterdamage2", "mapmonsterdamage3", "mapmonsterdamagenightmare" }, StatKeyMatchers = new[] { "monster_damage" }, RegexToken = "ster dam", RegexTokenRu = "урона монстров" },
         new() { Id = "turbo", Name = "Turbo Speed (Atk/Cast/Move)", NameRu = "Скорость атаки/чар/передвижения монстров", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "increased monster movement speed" }, ItemTextMatchersRu = new[] { "скорости передвижения монстров" }, StatKeyMatchers = new[] { "monster_speed", "monster_attack_speed", "monster_cast_speed" }, RegexToken = "er mov", RegexTokenRu = "передвижения м" },
+            ItemTextMatchers = new[] { "increased monster movement speed" }, ItemTextMatchersRu = new[] { "скорост", "передвижения монстров" }, RawModMatchers = new[] { "mapmonsterfast", "monsterspeed" }, StatKeyMatchers = new[] { "monster_speed", "monster_attack_speed", "monster_cast_speed" }, RegexToken = "er mov", RegexTokenRu = "передвижения м" },
         new() { Id = "projectiles", Name = "Additional Projectiles", NameRu = "Дополнительные снаряды монстров", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "additional projectiles" }, ItemTextMatchersRu = new[] { "дополнительных снарядов" }, StatKeyMatchers = new[] { "additional_projectiles" }, RegexToken = "projectil", RegexTokenRu = "дополнительных сн" },
+            ItemTextMatchers = new[] { "additional projectiles" }, ItemTextMatchersRu = new[] { "дополнительн", "снаряд" }, RawModMatchers = new[] { "multipleprojectiles", "additionalprojectiles" }, StatKeyMatchers = new[] { "additional_projectiles" }, RegexToken = "projectil", RegexTokenRu = "снаряд" },
         new() { Id = "poison_on_hit", Name = "Monsters Poison on Hit", NameRu = "Монстры отравляют при ударе", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "poison on hit" }, ItemTextMatchersRu = new[] { "отравляют при нанесении удара" }, StatKeyMatchers = new[] { "poison_on_hit" }, RegexToken = "poison on", RegexTokenRu = "отравляют при" },
+            ItemTextMatchers = new[] { "poison on hit" }, ItemTextMatchersRu = new[] { "отравляют", "удар" }, RawModMatchers = new[] { "monsterpoison", "poisononhit" }, StatKeyMatchers = new[] { "poison_on_hit" }, RegexToken = "poison on", RegexTokenRu = "отравляют при" },
         new() { Id = "shocked_ground", Name = "Shocked Ground", NameRu = "Участки заряженной земли", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "shocked ground" }, ItemTextMatchersRu = new[] { "заряженной земли" }, StatKeyMatchers = new[] { "shocked_ground" }, RegexToken = "shocked g", RegexTokenRu = "заряженной з" },
+            ItemTextMatchers = new[] { "shocked ground" }, ItemTextMatchersRu = new[] { "заряженной земли" }, RawModMatchers = new[] { "shockedground" }, StatKeyMatchers = new[] { "shocked_ground" }, RegexToken = "shocked g", RegexTokenRu = "заряженной з" },
         new() { Id = "desecrated_ground", Name = "Desecrated Ground (Chaos)", NameRu = "Участки осквернённой земли", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "desecrated ground" }, ItemTextMatchersRu = new[] { "осквернённой земли" }, StatKeyMatchers = new[] { "desecrated_ground" }, RegexToken = "desecrat", RegexTokenRu = "осквернённой з" },
+            ItemTextMatchers = new[] { "desecrated ground" }, ItemTextMatchersRu = new[] { "оскверн", "земли" }, RawModMatchers = new[] { "desecratedground" }, StatKeyMatchers = new[] { "desecrated_ground" }, RegexToken = "desecrat", RegexTokenRu = "оскверн" },
         new() { Id = "less_flask", Name = "Reduced Flask Charges Gained", NameRu = "Уменьшение зарядов флакона", Risk = ModRiskLevel.Medium,
-            ItemTextMatchers = new[] { "reduced flask charges" }, ItemTextMatchersRu = new[] { "уменьшение зарядов флакона" }, StatKeyMatchers = new[] { "reduced_flask_charges" }, RegexToken = "flask ch", RegexTokenRu = "зарядов флакона" },
+            ItemTextMatchers = new[] { "reduced flask charges" }, ItemTextMatchersRu = new[] { "зарядов флакон" }, RawModMatchers = new[] { "reducedflaskcharges", "lessflaskcharges" }, StatKeyMatchers = new[] { "reduced_flask_charges" }, RegexToken = "flask ch", RegexTokenRu = "зарядов флакона" },
         new() { Id = "wither", Name = "Monsters Inflict Wither", NameRu = "Монстры накладывают Истощение", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "withered on hit" }, ItemTextMatchersRu = new[] { "накладывают истощение" }, StatKeyMatchers = new[] { "wither" }, RegexToken = "wither", RegexTokenRu = "накладывают ист" },
+            ItemTextMatchers = new[] { "withered on hit" }, ItemTextMatchersRu = new[] { "истощени" }, RawModMatchers = new[] { "monsterwither", "witheredonhit" }, StatKeyMatchers = new[] { "wither" }, RegexToken = "wither", RegexTokenRu = "истощени" },
         new() { Id = "enfeeble", Name = "Curse: Enfeeble", NameRu = "Проклятие: Слабость", Risk = ModRiskLevel.Medium,
-            ItemTextMatchers = new[] { "enfeeble" }, ItemTextMatchersRu = new[] { "слабостью" }, StatKeyMatchers = new[] { "curse_with_enfeeble" }, RegexToken = "enfeeb", RegexTokenRu = "слабостью" },
+            ItemTextMatchers = new[] { "enfeeble" }, ItemTextMatchersRu = new[] { "слабост" }, RawModMatchers = new[] { "curseenfeeble" }, StatKeyMatchers = new[] { "curse_with_enfeeble" }, RegexToken = "enfeeb", RegexTokenRu = "слабост" },
         new() { Id = "temp_chains", Name = "Curse: Temporal Chains", NameRu = "Проклятие: Путы времени", Risk = ModRiskLevel.Medium,
-            ItemTextMatchers = new[] { "temporal chains" }, ItemTextMatchersRu = new[] { "путами времени" }, StatKeyMatchers = new[] { "curse_with_temporal_chains" }, RegexToken = "temporal", RegexTokenRu = "путами врем" },
+            ItemTextMatchers = new[] { "temporal chains" }, ItemTextMatchersRu = new[] { "пут", "времени" }, RawModMatchers = new[] { "cursetemporalchains", "temporalchains" }, StatKeyMatchers = new[] { "curse_with_temporal_chains" }, RegexToken = "temporal", RegexTokenRu = "времени" },
         new() { Id = "monster_aoe", Name = "Increased Monster AoE", NameRu = "Увеличение области действия монстров", Risk = ModRiskLevel.Medium,
-            ItemTextMatchers = new[] { "increased area of effect" }, ItemTextMatchersRu = new[] { "увеличение области действия" }, StatKeyMatchers = new[] { "area_of_effect" }, RegexToken = "area of", RegexTokenRu = "области дейст" },
+            ItemTextMatchers = new[] { "increased area of effect" }, ItemTextMatchersRu = new[] { "област", "действия монстров" }, RawModMatchers = new[] { "monsterareaofeffect", "monsterincreasedarea" }, StatKeyMatchers = new[] { "area_of_effect" }, RegexToken = "area of", RegexTokenRu = "области дейст" },
         new() { Id = "bleed_on_hit", Name = "Monsters Bleed on Hit", NameRu = "Монстры накладывают кровотечение", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "bleeding on hit" }, ItemTextMatchersRu = new[] { "кровотечение при нанесении удара" }, StatKeyMatchers = new[] { "bleed_on_hit" }, RegexToken = "bleed on", RegexTokenRu = "кровотечение при" },
+            ItemTextMatchers = new[] { "bleeding on hit" }, ItemTextMatchersRu = new[] { "кровотечени", "удар" }, RawModMatchers = new[] { "monsterbleed", "bleedingonhit" }, StatKeyMatchers = new[] { "bleed_on_hit" }, RegexToken = "bleed on", RegexTokenRu = "кровотечени" },
         new() { Id = "impale", Name = "Monsters Impale on Hit", NameRu = "Атаки монстров накладывают Прокол", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "impale" }, ItemTextMatchersRu = new[] { "наложить прокол при нанесении удара" }, StatKeyMatchers = new[] { "impale" }, RegexToken = "impale", RegexTokenRu = "прокол при нан" },
+            ItemTextMatchers = new[] { "impale" }, ItemTextMatchersRu = new[] { "прокол", "удар" }, RawModMatchers = new[] { "monsterimpale", "impaleonhit" }, StatKeyMatchers = new[] { "impale" }, RegexToken = "impale", RegexTokenRu = "прокол" },
         new() { Id = "burning_ground", Name = "Burning Ground", NameRu = "Участки горящей земли", Risk = ModRiskLevel.Medium,
-            ItemTextMatchers = new[] { "burning ground" }, ItemTextMatchersRu = new[] { "горящей земли" }, StatKeyMatchers = new[] { "burning_ground" }, RegexToken = "burning g", RegexTokenRu = "горящей з" },
+            ItemTextMatchers = new[] { "burning ground" }, ItemTextMatchersRu = new[] { "горящей земли" }, RawModMatchers = new[] { "burningground" }, StatKeyMatchers = new[] { "burning_ground" }, RegexToken = "burning g", RegexTokenRu = "горящей з" },
         new() { Id = "chilled_ground", Name = "Chilled Ground", NameRu = "Участки замёрзшей земли", Risk = ModRiskLevel.Medium,
-            ItemTextMatchers = new[] { "chilled ground" }, ItemTextMatchersRu = new[] { "замерзшей земли" }, StatKeyMatchers = new[] { "chilled_ground" }, RegexToken = "chilled g", RegexTokenRu = "замерзшей з" },
+            ItemTextMatchers = new[] { "chilled ground" }, ItemTextMatchersRu = new[] { "рзшей земли" }, RawModMatchers = new[] { "chilledground" }, StatKeyMatchers = new[] { "chilled_ground" }, RegexToken = "chilled g", RegexTokenRu = "рзшей з" },
         new() { Id = "less_suppress", Name = "Reduced Spell Suppression", NameRu = "Меньше подавленного урона от чар", Risk = ModRiskLevel.Medium,
-            ItemTextMatchers = new[] { "suppress spell damage" }, ItemTextMatchersRu = new[] { "подавленного урона от чар" }, StatKeyMatchers = new[] { "reduced_chance_to_suppress" }, RegexToken = "suppres", RegexTokenRu = "подавленного ур" },
+            ItemTextMatchers = new[] { "suppress spell damage" }, ItemTextMatchersRu = new[] { "подавлен", "урона от чар" }, RawModMatchers = new[] { "reducedsuppress", "lesssuppress", "reducedchancetosuppress" }, StatKeyMatchers = new[] { "reduced_chance_to_suppress" }, RegexToken = "suppres", RegexTokenRu = "подавлен" },
         new() { Id = "exposure", Name = "Monsters Inflict Exposure", NameRu = "Восприимчивость", Risk = ModRiskLevel.High,
-            ItemTextMatchers = new[] { "exposure" }, ItemTextMatchersRu = new[] { "восприимчивость" }, StatKeyMatchers = new[] { "exposure" }, RegexToken = "expos", RegexTokenRu = "восприимчив" },
+            ItemTextMatchers = new[] { "exposure" }, ItemTextMatchersRu = new[] { "восприимчивост" }, RawModMatchers = new[] { "monsterexposure", "inflictexposure" }, StatKeyMatchers = new[] { "exposure" }, RegexToken = "expos", RegexTokenRu = "восприимчив" },
     };
 
     public static readonly MapSafetyRule[] T17Rules =
@@ -535,14 +538,23 @@ public static class MapCrafter
             }
 
             var lines = new List<string>();
+            var rawLines = new List<string>();
             if (mods.HumanStats != null) lines.AddRange(mods.HumanStats);
             if (mods.HumanImpStats != null) lines.AddRange(mods.HumanImpStats);
             if (mods.ExplicitMods != null)
             {
                 foreach (var em in mods.ExplicitMods)
                 {
-                    if (!string.IsNullOrWhiteSpace(em?.Name)) lines.Add(em.Name);
-                    if (!string.IsNullOrWhiteSpace(em?.RawName)) lines.Add(em.RawName);
+                    if (!string.IsNullOrWhiteSpace(em?.Name))
+                    {
+                        lines.Add(em.Name);
+                        rawLines.Add(em.Name);
+                    }
+                    if (!string.IsNullOrWhiteSpace(em?.RawName))
+                    {
+                        lines.Add(em.RawName);
+                        rawLines.Add(em.RawName);
+                    }
                 }
             }
 
@@ -567,38 +579,60 @@ public static class MapCrafter
                 if (mm > 0) { res.MoreMaps = Math.Max(res.MoreMaps, mm); res.IsT17Map = true; }
             }
 
-            var matchedRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var line in lines)
-            {
-                if (string.IsNullOrWhiteSpace(line)) continue;
-                var low = line.ToLowerInvariant();
+            var compactRawLines = rawLines
+                .Select(s => s.ToLowerInvariant().Replace("_", "").Replace(" ", "").Replace("-", ""))
+                .Distinct()
+                .ToList();
 
-                foreach (var rule in Rules)
+            var matchedRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var rule in Rules)
+            {
+                bool matched = false;
+                foreach (var line in lines)
                 {
-                    if (matchedRules.Contains(rule.Id)) continue;
+                    if (string.IsNullOrWhiteSpace(line)) continue;
+                    var low = line.ToLowerInvariant();
                     bool enMatch = rule.ItemTextMatchers.Length > 0 && rule.ItemTextMatchers.All(tok => low.Contains(tok));
                     bool ruMatch = !enMatch && rule.ItemTextMatchersRu.Length > 0 && rule.ItemTextMatchersRu.All(tok => low.Contains(tok));
-                    if (!enMatch && !ruMatch) continue;
-
-                    matchedRules.Add(rule.Id);
-                    var mortality = EvaluateRuleMortality(rule, profile, mapModDeathCounts, minDeathsForAutoBan);
-                    bool isManuallyBanned = IsRuleBanned(profile, rule);
-                    bool isAutoBanned = mortality.IsAutoBanned;
-
-                    if (rule.Risk >= ModRiskLevel.High)
-                        res.HighRiskModCount++;
-
-                    if (isManuallyBanned || isAutoBanned)
+                    if (enMatch || ruMatch)
                     {
-                        var tag = FormatMortalityTag(mortality);
-                        var autoTag = (!isManuallyBanned && isAutoBanned) ? Loc.T(" [AUTO]", " [АВТО]") : "";
-                        res.BannedReasons.Add($"{rule.DisplayName}{tag}{autoTag}");
+                        matched = true;
+                        break;
                     }
-                    else if (mortality.Deaths > 0 || rule.Risk >= ModRiskLevel.High)
+                }
+
+                // Language-independent fallback via internal PoE mod IDs (ExplicitMods RawName/Name)
+                if (!matched && rule.RawModMatchers.Length > 0)
+                {
+                    foreach (var compact in compactRawLines)
                     {
-                        var tag = FormatMortalityTag(mortality);
-                        res.WarningReasons.Add($"{rule.DisplayName}{tag}");
+                        if (rule.RawModMatchers.Any(tok => compact.Contains(tok)))
+                        {
+                            matched = true;
+                            break;
+                        }
                     }
+                }
+
+                if (!matched || !matchedRules.Add(rule.Id)) continue;
+
+                var mortality = EvaluateRuleMortality(rule, profile, mapModDeathCounts, minDeathsForAutoBan);
+                bool isManuallyBanned = IsRuleBanned(profile, rule);
+                bool isAutoBanned = mortality.IsAutoBanned;
+
+                if (rule.Risk >= ModRiskLevel.High)
+                    res.HighRiskModCount++;
+
+                if (isManuallyBanned || isAutoBanned)
+                {
+                    var tag = FormatMortalityTag(mortality);
+                    var autoTag = (!isManuallyBanned && isAutoBanned) ? Loc.T(" [AUTO]", " [АВТО]") : "";
+                    res.BannedReasons.Add($"{rule.DisplayName}{tag}{autoTag}");
+                }
+                else if (mortality.Deaths > 0 || rule.Risk >= ModRiskLevel.High)
+                {
+                    var tag = FormatMortalityTag(mortality);
+                    res.WarningReasons.Add($"{rule.DisplayName}{tag}");
                 }
             }
 
